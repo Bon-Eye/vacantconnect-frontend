@@ -308,12 +308,52 @@ const HomePage = ({ setPage, houses, seekers, matches }) => {
 
 // ─── FIND PAGE ────────────────────────────────────────────────────────────────
 
-const FindPage = ({ houses, setHouses }) => {
+// Turns one house row from the API into the shape the house cards expect.
+const toCardHouse = (row) => ({
+  id: row.id,
+  location: row.location || "",
+  area: row.area || "",
+  rent: Number(row.rent) || 0,
+  bedrooms: Number(row.bedrooms) || 0,
+  amenities: Array.isArray(row.amenities) ? row.amenities : [],
+  description: row.description || "",
+  available: row.available_date,
+  verified: !!row.verified,
+  status: row.status || "available",
+  listedDate: row.created_at,
+  photo: null,
+});
+
+const FindPage = () => {
+  const [houses, setHouses] = useState([]);
+  const [loadState, setLoadState] = useState("loading"); // "loading" | "ready" | "error"
+  const [reloadKey, setReloadKey] = useState(0);
   const [filters, setFilters] = useState({ location: "", maxBudget: "", bedrooms: "", area: "" });
   const [contactModal, setContactModal] = useState(null);
   const [registerModal, setRegisterModal] = useState(false);
   const [seekerForm, setSeekerForm] = useState({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "" });
   const [successMsg, setSuccessMsg] = useState("");
+
+  // Load real houses from the API. The free server can take up to a minute to wake up.
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadState("loading");
+    fetch(`${API_URL.replace(/\/+$/, "")}/api/houses`, { signal: controller.signal })
+      .then(res => {
+        if (!res.ok) throw new Error(`Server replied ${res.status}`);
+        return res.json();
+      })
+      .then(body => {
+        if (!body || body.success !== true || !Array.isArray(body.data)) throw new Error("Unexpected reply");
+        setHouses(body.data.map(toCardHouse));
+        setLoadState("ready");
+      })
+      .catch(err => {
+        if (err.name === "AbortError") return;
+        setLoadState("error");
+      });
+    return () => controller.abort();
+  }, [reloadKey]);
 
   const filtered = houses.filter(h => {
     if (h.status !== "available") return false;
@@ -357,17 +397,41 @@ const FindPage = ({ houses, setHouses }) => {
       </div>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <span style={{ color: COLORS.gray, fontSize: 14 }}>{filtered.length} houses found</span>
+        <span style={{ color: COLORS.gray, fontSize: 14 }}>{loadState === "ready" ? `${filtered.length} houses found` : ""}</span>
         <button onClick={() => setRegisterModal(true)} style={{ background: COLORS.orange, color: COLORS.white, border: "none", borderRadius: 50, padding: "10px 22px", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>
           + Register as Seeker
         </button>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 20 }}>
-        {filtered.map(h => (
+        {loadState === "loading" && (
+          <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 48, color: COLORS.gray }}>
+            <div style={{ fontSize: 48, marginBottom: 12 }}>⏳</div>
+            <div style={{ fontSize: 18, fontWeight: 700 }}>Loading available houses...</div>
+            <div style={{ marginTop: 8 }}>This can take up to a minute the first time. Thanks for waiting.</div>
+          </div>
+        )}
+        {loadState === "error" && (
+          <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 48, color: COLORS.gray }}>
+            <div style={{ fontSize: 48, marginBottom: 12 }}>⚠️</div>
+            <div style={{ fontSize: 18, fontWeight: 700 }}>We couldn't load houses right now</div>
+            <div style={{ marginTop: 8, marginBottom: 16 }}>Please check your connection and try again, or register so we can match you.</div>
+            <button onClick={() => setReloadKey(k => k + 1)} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "10px 24px", fontWeight: 700, cursor: "pointer" }}>
+              Try Again
+            </button>
+          </div>
+        )}
+        {loadState === "ready" && filtered.map(h => (
           <HouseCard key={h.id} house={h} onContact={setContactModal} />
         ))}
-        {filtered.length === 0 && (
+        {loadState === "ready" && houses.length === 0 && (
+          <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 48, color: COLORS.gray }}>
+            <div style={{ fontSize: 48, marginBottom: 12 }}>🏡</div>
+            <div style={{ fontSize: 18, fontWeight: 700 }}>No houses listed yet</div>
+            <div style={{ marginTop: 8 }}>New houses are added every week. Register as a seeker and we'll WhatsApp you when one fits.</div>
+          </div>
+        )}
+        {loadState === "ready" && houses.length > 0 && filtered.length === 0 && (
           <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 48, color: COLORS.gray }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>🏠</div>
             <div style={{ fontSize: 18, fontWeight: 700 }}>No houses match your filters</div>
@@ -389,9 +453,8 @@ const FindPage = ({ houses, setHouses }) => {
               <div style={{ fontSize: 14, color: COLORS.dark }}>Pay <strong>KES 500</strong> to unlock full contact details. M-Pesa to <strong>0712 345 678</strong> (VacantConnect). Send screenshot to WhatsApp to receive contact instantly.</div>
             </div>
             <div style={{ marginBottom: 16 }}>
-              <div style={{ fontWeight: 700, marginBottom: 6 }}>Landlord: {contactModal.landlordName}</div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, color: COLORS.gray, fontSize: 14 }}>
-                <Icon name="phone" size={16} /> {contactModal.contact.replace(/\d/g, "•").replace(/•{4}$/, "XXXX")}
+                <Icon name="phone" size={16} /> Landlord name and phone number are shared after payment.
               </div>
             </div>
             <div style={{ display: "flex", gap: 10 }}>
@@ -865,7 +928,7 @@ export default function App() {
   const renderPage = () => {
     switch (page) {
       case "home": return <HomePage setPage={setPage} houses={houses} seekers={seekers} matches={matches} />;
-      case "find": return <FindPage houses={houses} setHouses={setHouses} />;
+      case "find": return <FindPage />;
       case "list": return <ListPage houses={houses} setHouses={setHouses} />;
       case "admin": return <AdminPage houses={houses} setHouses={setHouses} seekers={seekers} setSeekers={setSeekers} matches={matches} setMatches={setMatches} />;
       default: return null;
