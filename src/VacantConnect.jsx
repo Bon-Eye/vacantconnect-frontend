@@ -492,6 +492,8 @@ const ListPage = ({ houses, setHouses }) => {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "1", amenities: [], available: "", description: "" });
   const [success, setSuccess] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   const amenityOptions = ["Water", "Electricity", "Parking", "Security", "Balcony", "WiFi", "Borehole", "Generator"];
 
@@ -499,13 +501,40 @@ const ListPage = ({ houses, setHouses }) => {
     setForm(f => ({ ...f, amenities: f.amenities.includes(a) ? f.amenities.filter(x => x !== a) : [...f.amenities, a] }));
   };
 
-  const handleSubmit = () => {
+  // Save the listing to the database through the API. The free server can take up to a minute to wake up.
+  const handleSubmit = async () => {
     if (!form.landlordName || !form.contact || !form.location || !form.rent) {
       alert("Please fill in all required fields."); return;
     }
-    const newHouse = { ...form, id: "h" + Date.now(), rent: parseInt(form.rent), bedrooms: parseInt(form.bedrooms), verified: false, status: "available", listedDate: new Date().toISOString().split("T")[0], photo: null };
-    setHouses(prev => [newHouse, ...prev]);
-    setSuccess(true);
+    if (saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const res = await fetch(`${API_URL.replace(/\/+$/, "")}/api/houses`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          landlord_name: form.landlordName.trim(),
+          contact: form.contact.trim(),
+          location: form.location.trim(),
+          area: form.area.trim() || "Nairobi",
+          rent: parseInt(form.rent),
+          bedrooms: parseInt(form.bedrooms) || 1,
+          amenities: form.amenities,
+          description: form.description.trim() || null,
+          available_date: form.available || null,
+        }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body || body.success !== true || !body.data) throw new Error("Save failed");
+      const newHouse = { ...form, id: body.data.id, rent: parseInt(form.rent), bedrooms: parseInt(form.bedrooms) || 1, verified: false, status: "available", listedDate: new Date().toISOString().split("T")[0], photo: null };
+      setHouses(prev => [newHouse, ...prev]);
+      setSuccess(true);
+    } catch (err) {
+      setSaveError("We couldn't save your house right now. Please check your connection and press List My House again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (success) return (
@@ -522,7 +551,7 @@ const ListPage = ({ houses, setHouses }) => {
           </div>
         ))}
       </div>
-      <button onClick={() => { setSuccess(false); setStep(1); setForm({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "1", amenities: [], available: "", description: "" }); }} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 28px", fontWeight: 700, cursor: "pointer" }}>
+      <button onClick={() => { setSuccess(false); setSaveError(""); setStep(1); setForm({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "1", amenities: [], available: "", description: "" }); }} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 28px", fontWeight: 700, cursor: "pointer" }}>
         List Another House
       </button>
     </div>
@@ -605,9 +634,14 @@ const ListPage = ({ houses, setHouses }) => {
             <div style={{ background: COLORS.orangePale, borderRadius: 10, padding: 12, marginBottom: 20, fontSize: 13, color: COLORS.orange }}>
               💡 <strong>Free listing.</strong> We only charge KES 300 when your house is successfully rented out.
             </div>
+            {saveError && (
+              <div style={{ background: "#FEE2E2", borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 13, color: COLORS.red }}>
+                {saveError}
+              </div>
+            )}
             <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => setStep(2)} style={{ flex: 1, background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: 14, fontWeight: 700, cursor: "pointer" }}>← Edit</button>
-              <button onClick={handleSubmit} style={{ flex: 2, background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, cursor: "pointer", fontSize: 15 }}>🚀 List My House</button>
+              <button onClick={() => setStep(2)} disabled={saving} style={{ flex: 1, background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: 14, fontWeight: 700, cursor: saving ? "not-allowed" : "pointer" }}>← Edit</button>
+              <button onClick={handleSubmit} disabled={saving} style={{ flex: 2, background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, cursor: saving ? "wait" : "pointer", fontSize: 15, opacity: saving ? 0.7 : 1 }}>{saving ? "Saving... this can take up to a minute" : "🚀 List My House"}</button>
             </div>
           </div>
         )}
