@@ -1,6 +1,6 @@
 /* eslint-disable */
 import { useState, useEffect, useRef } from "react";
-const API_URL = "https://vacantconnect-backend-production.up.railway.app"; 
+const API_URL = process.env.REACT_APP_API_URL || "https://vacantconnect-backend.onrender.com";
 const COLORS = {
   green: "#1B5E20",
   greenLight: "#2E7D32",
