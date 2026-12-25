@@ -656,24 +656,46 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
   const [activeTab, setActiveTab] = useState("overview");
   const [matchModal, setMatchModal] = useState(false);
   const [matchForm, setMatchForm] = useState({ seekerId: "", houseId: "", seekerFee: 500, landlordFee: 300 });
-  const [adminPin, setAdminPin] = useState("");
+  const [adminKey, setAdminKey] = useState("");
   const [unlocked, setUnlocked] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [loginError, setLoginError] = useState("");
 
   const revenue = matches.reduce((s, m) => s + m.seekerFee + m.landlordFee, 0);
   const available = houses.filter(h => h.status === "available").length;
   const searching = seekers.filter(s => s.status === "searching").length;
 
+  // The API decides if the key is right. The key is kept in memory only,
+  // so refreshing the page locks the dashboard again.
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    if (!adminKey) { setLoginError("Enter your admin password."); return; }
+    setChecking(true);
+    setLoginError("");
+    try {
+      const res = await fetch(`${API_URL.replace(/\/+$/, "")}/api/admin/check`, { headers: { "x-admin-key": adminKey } });
+      if (res.ok) setUnlocked(true);
+      else if (res.status === 401) setLoginError("Wrong password.");
+      else if (res.status === 503) setLoginError("Admin access is not set up on the server yet.");
+      else setLoginError("Something went wrong. Please try again.");
+    } catch (err) {
+      setLoginError("Could not reach the server. Please try again in a minute.");
+    } finally {
+      setChecking(false);
+    }
+  };
+
   if (!unlocked) return (
-    <div style={{ maxWidth: 400, margin: "80px auto", padding: "0 24px", textAlign: "center" }}>
+    <form onSubmit={handleLogin} style={{ maxWidth: 400, margin: "80px auto", padding: "0 24px", textAlign: "center" }}>
       <div style={{ fontSize: 60, marginBottom: 16 }}>🔐</div>
       <h2 style={{ fontWeight: 900, color: COLORS.dark, marginBottom: 8 }}>Admin Access</h2>
-      <p style={{ color: COLORS.gray, marginBottom: 24 }}>Enter your admin PIN to access the dashboard</p>
-      <input type="password" value={adminPin} onChange={e => setAdminPin(e.target.value)} placeholder="Enter PIN" style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: `2px solid ${COLORS.grayLight}`, fontSize: 16, textAlign: "center", letterSpacing: 6, marginBottom: 12, boxSizing: "border-box", outline: "none" }} />
-      <button onClick={() => { if (adminPin === "1234" || adminPin === "") setUnlocked(true); else alert("Wrong PIN. Hint: 1234"); }} style={{ width: "100%", background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, fontSize: 15, cursor: "pointer" }}>
-        Unlock Dashboard
+      <p style={{ color: COLORS.gray, marginBottom: 24 }}>Enter your admin password to open the dashboard</p>
+      <input type="password" autoComplete="current-password" aria-label="Admin password" value={adminKey} onChange={e => setAdminKey(e.target.value)} placeholder="Admin password" style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: `2px solid ${COLORS.grayLight}`, fontSize: 16, textAlign: "center", marginBottom: 12, boxSizing: "border-box", outline: "none" }} />
+      <button type="submit" disabled={checking} style={{ width: "100%", background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, fontSize: 15, cursor: "pointer" }}>
+        {checking ? "Checking… (can take up to a minute)" : "Unlock Dashboard"}
       </button>
-      <p style={{ color: COLORS.gray, fontSize: 12, marginTop: 12 }}>Demo PIN: 1234</p>
-    </div>
+      {loginError && <p role="alert" style={{ color: COLORS.red, fontSize: 14, marginTop: 12 }}>{loginError}</p>}
+    </form>
   );
 
   const handleMatch = () => {
