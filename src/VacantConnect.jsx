@@ -324,6 +324,29 @@ const toCardHouse = (row) => ({
   photo: null,
 });
 
+// ─── PRIVACY NOTICE ───────────────────────────────────────────────────────────
+
+const PRIVACY_CONTACT = "call or WhatsApp 0742107817";
+
+const SeekerPrivacyNotice = () => (
+  <div style={{ background: COLORS.greenPale, borderRadius: 10, padding: 14, marginBottom: 14, fontSize: 13, color: COLORS.dark, lineHeight: 1.5 }}>
+    <div style={{ fontWeight: 800, color: COLORS.green, marginBottom: 6 }}>🔒 How we use your details</div>
+    <div>VacantConnect Kenya collects the details in this form to find you a rental house and contact you about it by phone or WhatsApp. We don't sell them or use them for anything else.</div>
+    <details style={{ marginTop: 8 }}>
+      <summary style={{ cursor: "pointer", fontWeight: 700, color: COLORS.green }}>Read the full privacy notice</summary>
+      <ul style={{ margin: "8px 0 0 0", paddingLeft: 18 }}>
+        <li><strong>Your choice:</strong> no law requires you to give us these details. Without your name, phone number and budget, we can't match you.</li>
+        <li><strong>Who sees them:</strong> only the VacantConnect team. We ask you before sharing your name or number with a landlord.</li>
+        <li><strong>Where they are kept:</strong> our service providers store and process them outside Kenya: Supabase (database, Germany) and Render (server, USA).</li>
+        <li><strong>How we protect them:</strong> they are sent over an encrypted connection, and the list of seekers is locked behind an admin key.</li>
+        <li><strong>How long:</strong> we delete them 6 months after you register, or sooner if you ask.</li>
+        <li><strong>Your rights:</strong> you can ask how we use your details, see them, correct them, object to their use or have them deleted. You can withdraw your consent at any time.</li>
+        <li><strong>Contact us:</strong> {PRIVACY_CONTACT}. You can also complain to the Office of the Data Protection Commissioner at odpc.go.ke.</li>
+      </ul>
+    </details>
+  </div>
+);
+
 const FindPage = () => {
   const [houses, setHouses] = useState([]);
   const [loadState, setLoadState] = useState("loading"); // "loading" | "ready" | "error"
@@ -333,6 +356,9 @@ const FindPage = () => {
   const [registerModal, setRegisterModal] = useState(false);
   const [seekerForm, setSeekerForm] = useState({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "" });
   const [successMsg, setSuccessMsg] = useState("");
+  const [agreed, setAgreed] = useState(false);
+  const [registering, setRegistering] = useState(false);
+  const [registerError, setRegisterError] = useState("");
 
   // Load real houses from the API. The free server can take up to a minute to wake up.
   useEffect(() => {
@@ -363,14 +389,55 @@ const FindPage = () => {
     return true;
   });
 
-  const handleRegister = () => {
-    if (!seekerForm.name || !seekerForm.contact || !seekerForm.budget) {
-      alert("Please fill in all required fields.");
-      return;
+  // Save the seeker to the database through the API. The free server can take up to a minute to wake up.
+  const handleRegister = async () => {
+    if (registering) return;
+    const name = seekerForm.name.trim();
+    // Store every number as 07... or 01... so the API can spot repeat sign-ups
+    const contact = seekerForm.contact.replace(/[\s()-]/g, "").replace(/^\+?254/, "0");
+    const budget = parseInt(seekerForm.budget);
+    if (!name || !contact || !seekerForm.budget) {
+      setRegisterError("Please fill in your name, phone number and budget."); return;
     }
-    setSuccessMsg(`✅ ${seekerForm.name}, you're registered! We'll WhatsApp you within 24hrs with matching houses. Pay KES 500 only when matched.`);
-    setRegisterModal(false);
-    setSeekerForm({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "" });
+    if (!/^0[17]\d{8}$/.test(contact)) {
+      setRegisterError("Please enter a Kenyan phone number, for example 0712345678."); return;
+    }
+    if (!(budget > 0)) {
+      setRegisterError("Please enter a budget above 0."); return;
+    }
+    if (!agreed) {
+      setRegisterError("Please read the privacy notice and tick the box to continue."); return;
+    }
+    setRegistering(true);
+    setRegisterError("");
+    try {
+      const res = await fetch(`${API_URL.replace(/\/+$/, "")}/api/seekers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          contact,
+          budget,
+          location: seekerForm.location.trim() || null,
+          bedrooms: parseInt(seekerForm.bedrooms) || null,
+          move_in_date: seekerForm.moveIn || null,
+        }),
+      });
+      if (res.status === 409) {
+        setRegisterError("This phone number is already registered. We'll contact you when a house fits.");
+        return;
+      }
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body || body.success !== true) throw new Error("Save failed");
+      setSuccessMsg(`✅ ${name}, you're registered! We'll WhatsApp you within 24hrs with matching houses. Pay KES 500 only when matched.`);
+      setRegisterModal(false);
+      setSeekerForm({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "" });
+      setAgreed(false);
+    } catch (err) {
+      setRegisterError("We couldn't save your details right now. Please check your connection and press Register again.");
+    } finally {
+      setRegistering(false);
+    }
   };
 
   return (
@@ -478,8 +545,18 @@ const FindPage = () => {
         <Input label="Preferred Location" value={seekerForm.location} onChange={v => setSeekerForm({ ...seekerForm, location: v })} placeholder="e.g. Kasarani, Rongai" />
         <Input label="Bedrooms Needed" value={seekerForm.bedrooms} onChange={v => setSeekerForm({ ...seekerForm, bedrooms: v })} options={[{ value: "", label: "Any" }, { value: "1", label: "1 Bedroom" }, { value: "2", label: "2 Bedrooms" }, { value: "3", label: "3 Bedrooms" }]} />
         <Input label="Preferred Move-in Date" value={seekerForm.moveIn} onChange={v => setSeekerForm({ ...seekerForm, moveIn: v })} type="date" />
-        <button onClick={handleRegister} style={{ width: "100%", background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, fontSize: 15, cursor: "pointer", marginTop: 8 }}>
-          ✅ Register — FREE
+        <SeekerPrivacyNotice />
+        <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, color: COLORS.dark, marginBottom: 14, cursor: "pointer" }}>
+          <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} style={{ marginTop: 3 }} />
+          <span>I am 18 or older. I agree to VacantConnect using my details to find me a house, and to storing them outside Kenya as described above.</span>
+        </label>
+        {registerError && (
+          <div role="alert" style={{ background: "#FEE2E2", borderRadius: 10, padding: 12, marginBottom: 14, fontSize: 13, color: COLORS.red }}>
+            {registerError}
+          </div>
+        )}
+        <button onClick={handleRegister} disabled={registering} style={{ width: "100%", background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, fontSize: 15, cursor: registering ? "wait" : "pointer", opacity: registering ? 0.7 : 1 }}>
+          {registering ? "Saving... this can take up to a minute" : "✅ Register — FREE"}
         </button>
       </Modal>
     </div>

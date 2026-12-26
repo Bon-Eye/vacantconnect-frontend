@@ -1,0 +1,70 @@
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import App from './App';
+
+// Every test uses a fake API, so nothing reaches the live database.
+let seekerReply;
+const seekerCalls = () => global.fetch.mock.calls.filter(([url]) => url.endsWith('/api/seekers'));
+
+beforeEach(() => {
+  global.fetch = jest.fn((url) =>
+    url.endsWith('/api/seekers')
+      ? seekerReply()
+      : Promise.resolve({ ok: true, status: 200, json: async () => ({ success: true, data: [] }) })
+  );
+});
+
+const type = (placeholder, value) =>
+  fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } });
+const NAME = 'e.g. John Kamau';
+const registerButton = () => screen.getByRole('button', { name: /Register — FREE/ });
+
+async function openForm({ phone = '+254 712 000 000', tick = true } = {}) {
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: /^Find House$/ }));
+  await screen.findByText('No houses listed yet');
+  fireEvent.click(screen.getByRole('button', { name: /Register as Seeker/ }));
+  type(NAME, ' Test Person ');
+  type('e.g. 0712345678', phone);
+  fireEvent.change(screen.getAllByPlaceholderText('e.g. 20000')[1], { target: { value: '15000' } });
+  if (tick) fireEvent.click(screen.getByRole('checkbox'));
+}
+
+test('saves the seeker, then shows success and closes the form', async () => {
+  let finish;
+  seekerReply = () => new Promise((resolve) => { finish = resolve; });
+  await openForm();
+  fireEvent.click(registerButton());
+  const saving = await screen.findByRole('button', { name: /Saving/ });
+  expect(saving).toBeDisabled();
+  expect(screen.queryByText(/you're registered/)).toBeNull();
+  finish({ ok: true, status: 200, json: async () => ({ success: true, data: { id: '1' } }) });
+  await screen.findByText(/Test Person, you're registered/);
+  expect(screen.queryByPlaceholderText(NAME)).toBeNull();
+  expect(seekerCalls()).toHaveLength(1);
+  expect(JSON.parse(seekerCalls()[0][1].body)).toEqual({
+    name: 'Test Person', contact: '0712000000', budget: 15000, location: null, bedrooms: null, move_in_date: null,
+  });
+});
+
+test.each([
+  ['number already registered', () => Promise.resolve({ ok: false, status: 409, json: async () => ({ success: false }) }), /already registered/],
+  ['server error', () => Promise.resolve({ ok: false, status: 500, json: async () => ({ success: false }) }), /couldn't save/],
+  ['no connection', () => Promise.reject(new Error('offline')), /couldn't save/],
+])('%s: shows an error and keeps what was typed', async (_name, reply, message) => {
+  seekerReply = reply;
+  await openForm();
+  fireEvent.click(registerButton());
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message));
+  expect(screen.getByPlaceholderText(NAME)).toHaveValue(' Test Person ');
+  expect(screen.queryByText(/you're registered/)).toBeNull();
+});
+
+test.each([
+  ['box not ticked', { tick: false }, /tick the box/],
+  ['bad phone number', { phone: '12345' }, /Kenyan phone number/],
+])('%s: sends nothing', async (_name, options, message) => {
+  await openForm(options);
+  fireEvent.click(registerButton());
+  expect(screen.getByRole('alert')).toHaveTextContent(message);
+  expect(seekerCalls()).toHaveLength(0);
+});
