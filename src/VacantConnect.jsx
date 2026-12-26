@@ -183,16 +183,15 @@ const Input = ({ label, value, onChange, type = "text", placeholder, required, o
 
 // ─── NAVBAR ───────────────────────────────────────────────────────────────────
 
-const Navbar = ({ page, setPage, isAdmin }) => {
+const Navbar = ({ page, setPage }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const navItems = [
     { key: "home", label: "Home", icon: "home" },
     { key: "find", label: "Find House", icon: "search" },
     { key: "list", label: "List House", icon: "plus" },
-    { key: "admin", label: "Admin", icon: "chart" },
   ];
   return (
-    <nav style={{ background: COLORS.green, padding: "0 24px", position: "sticky", top: 0, zIndex: 100, boxShadow: "0 2px 16px rgba(0,0,0,0.15)" }}>
+    <nav className="vc-nav" style={{ background: COLORS.green, padding: "0 24px", position: "sticky", top: 0, zIndex: 100, boxShadow: "0 2px 16px rgba(0,0,0,0.15)" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", height: 64 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }} onClick={() => setPage("home")}>
           <span style={{ fontSize: 28 }}>🏡</span>
@@ -204,7 +203,7 @@ const Navbar = ({ page, setPage, isAdmin }) => {
         {/* Desktop nav */}
         <div style={{ display: "flex", gap: 4 }}>
           {navItems.map(item => (
-            <button key={item.key} onClick={() => setPage(item.key)} style={{ background: page === item.key ? "rgba(255,255,255,0.2)" : "transparent", color: COLORS.white, border: "none", borderRadius: 10, padding: "8px 16px", fontWeight: page === item.key ? 800 : 500, cursor: "pointer", fontSize: 14, display: "flex", alignItems: "center", gap: 6, transition: "all 0.2s" }}>
+            <button key={item.key} className={`vc-nav-link vc-nav-${item.key}`} onClick={() => setPage(item.key)} style={{ background: page === item.key ? "rgba(255,255,255,0.2)" : "transparent", color: COLORS.white, border: "none", borderRadius: 10, padding: "8px 16px", fontWeight: page === item.key ? 800 : 500, cursor: "pointer", fontSize: 14, display: "flex", alignItems: "center", gap: 6, transition: "all 0.2s" }}>
               <Icon name={item.icon} size={16} color="white" />
               {item.label}
             </button>
@@ -217,9 +216,15 @@ const Navbar = ({ page, setPage, isAdmin }) => {
 
 // ─── HOME PAGE ────────────────────────────────────────────────────────────────
 
-const HomePage = ({ setPage, houses, seekers, matches }) => {
-  const available = houses.filter(h => h.status === "available").length;
-  const revenue = matches.reduce((s, m) => s + m.seekerFee + m.landlordFee, 0);
+const HomePage = ({ setPage }) => {
+  const { houses, loadState } = useHouses();
+  const [search, setSearch] = useState(EMPTY_FILTERS);
+  const latest = loadState === "ready" ? houses.filter(h => h.status === "available").slice(0, 4) : [];
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    setPage("find", search);
+  };
 
   return (
     <div>
@@ -235,39 +240,24 @@ const HomePage = ({ setPage, houses, seekers, matches }) => {
             <span style={{ color: "#FFD54F" }}>Vacant House</span> in Kenya
           </h1>
           <p style={{ color: "rgba(255,255,255,0.85)", fontSize: 18, marginBottom: 36, lineHeight: 1.6 }}>
-            No brokers. No scams. Direct connections between landlords and seekers — verified, fast, affordable.
+            Rent straight from the landlord.
           </p>
-          <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-            <button onClick={() => setPage("find")} style={{ background: COLORS.orangeLight, color: COLORS.white, border: "none", borderRadius: 50, padding: "14px 32px", fontWeight: 800, fontSize: 16, cursor: "pointer", boxShadow: "0 4px 20px rgba(0,0,0,0.2)" }}>
-              🔍 Find a House
+          <form onSubmit={handleSearch} style={{ background: COLORS.white, borderRadius: 16, padding: "20px 20px 4px", textAlign: "left", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", columnGap: 12, boxShadow: "0 4px 20px rgba(0,0,0,0.2)" }}>
+            <Input label="Area" value={search.location} onChange={v => setSearch({ ...search, location: v })} placeholder="e.g. Kasarani" />
+            <Input label="Max budget (KES)" value={search.maxBudget} onChange={v => setSearch({ ...search, maxBudget: v })} placeholder="e.g. 20000" type="number" />
+            <Input label="Bedrooms" value={search.bedrooms} onChange={v => setSearch({ ...search, bedrooms: v })} options={BEDROOM_FILTER_OPTIONS} />
+            <button type="submit" style={{ gridColumn: "1/-1", background: COLORS.orange, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, marginBottom: 16, fontWeight: 800, fontSize: 16, cursor: "pointer" }}>
+              Search houses
             </button>
-            <button onClick={() => setPage("list")} style={{ background: "rgba(255,255,255,0.15)", color: COLORS.white, border: "2px solid rgba(255,255,255,0.4)", borderRadius: 50, padding: "14px 32px", fontWeight: 800, fontSize: 16, cursor: "pointer" }}>
-              🏠 List Your House
-            </button>
-          </div>
+          </form>
+          <button onClick={() => setPage("list")} style={{ background: "transparent", color: COLORS.white, border: "none", padding: 8, marginTop: 16, fontWeight: 600, fontSize: 14, textDecoration: "underline", cursor: "pointer" }}>
+            List Your House
+          </button>
         </div>
       </div>
 
-      {/* Stats bar */}
-      <div style={{ background: COLORS.dark, padding: "20px 24px" }}>
-        <div style={{ maxWidth: 1200, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 16, textAlign: "center" }}>
-          {[
-            { val: houses.length, label: "Houses Listed", emoji: "🏠" },
-            { val: available, label: "Available Now", emoji: "✅" },
-            { val: seekers.length, label: "Active Seekers", emoji: "👥" },
-            { val: matches.length, label: "Matches Made", emoji: "🤝" },
-            { val: `KES ${revenue.toLocaleString()}`, label: "Revenue Earned", emoji: "💰" },
-          ].map((s, i) => (
-            <div key={i}>
-              <div style={{ fontSize: 28, fontWeight: 900, color: COLORS.white }}>{s.emoji} {s.val}</div>
-              <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 2 }}>{s.label}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Latest houses */}
-      <div style={{ maxWidth: 1200, margin: "0 auto", padding: "48px 24px" }}>
+      {/* Latest houses: hidden until real houses have loaded */}
+      {latest.length > 0 && <div style={{ maxWidth: 1200, margin: "0 auto", padding: "48px 24px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
           <h2 style={{ margin: 0, fontSize: 28, fontWeight: 900, color: COLORS.dark }}>Latest Available Houses</h2>
           <button onClick={() => setPage("find")} style={{ background: COLORS.greenPale, color: COLORS.green, border: "none", borderRadius: 10, padding: "8px 16px", fontWeight: 700, cursor: "pointer" }}>
@@ -275,11 +265,11 @@ const HomePage = ({ setPage, houses, seekers, matches }) => {
           </button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 20 }}>
-          {houses.filter(h => h.status === "available").slice(0, 4).map(h => (
+          {latest.map(h => (
             <HouseCard key={h.id} house={h} onContact={() => setPage("find")} />
           ))}
         </div>
-      </div>
+      </div>}
 
       {/* How it works */}
       <div style={{ background: COLORS.grayLight, padding: "48px 24px" }}>
@@ -288,9 +278,9 @@ const HomePage = ({ setPage, houses, seekers, matches }) => {
           <p style={{ color: COLORS.gray, marginBottom: 40 }}>3 simple steps to your next home</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 24 }}>
             {[
-              { emoji: "📋", step: "1", title: "Register", desc: "Tell us what you're looking for — budget, location, bedrooms." },
-              { emoji: "🔗", step: "2", title: "Get Matched", desc: "We match you with verified available houses in your area." },
-              { emoji: "🏠", step: "3", title: "Move In", desc: "View the house, pay flat fee KES 500, and move into your new home." },
+              { emoji: "🔍", step: "1", title: "Search", desc: "Enter your area, budget and bedrooms." },
+              { emoji: "🏠", step: "2", title: "Choose", desc: "Look through the houses and pick one you like." },
+              { emoji: "📞", step: "3", title: "Connect", desc: "Get the landlord's number and arrange a viewing." },
             ].map((item, i) => (
               <div key={i} style={{ background: COLORS.white, borderRadius: 16, padding: 28, textAlign: "center" }}>
                 <div style={{ fontSize: 40, marginBottom: 8 }}>{item.emoji}</div>
@@ -324,6 +314,39 @@ const toCardHouse = (row) => ({
   photo: null,
 });
 
+// Loads real houses from the API. Used by the home page and the Find page.
+const useHouses = () => {
+  const [houses, setHouses] = useState([]);
+  const [loadState, setLoadState] = useState("loading"); // "loading" | "ready" | "error"
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // The free server can take up to a minute to wake up.
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadState("loading");
+    fetch(`${API_URL.replace(/\/+$/, "")}/api/houses`, { signal: controller.signal })
+      .then(res => {
+        if (!res.ok) throw new Error(`Server replied ${res.status}`);
+        return res.json();
+      })
+      .then(body => {
+        if (!body || body.success !== true || !Array.isArray(body.data)) throw new Error("Unexpected reply");
+        setHouses(body.data.map(toCardHouse));
+        setLoadState("ready");
+      })
+      .catch(err => {
+        if (err.name === "AbortError") return;
+        setLoadState("error");
+      });
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  return { houses, loadState, reload: () => setReloadKey(k => k + 1) };
+};
+
+const EMPTY_FILTERS = { location: "", maxBudget: "", bedrooms: "" };
+const BEDROOM_FILTER_OPTIONS = [{ value: "", label: "Any" }, { value: "1", label: "1 Bedroom" }, { value: "2", label: "2 Bedrooms" }, { value: "3", label: "3 Bedrooms" }];
+
 // ─── PRIVACY NOTICE ───────────────────────────────────────────────────────────
 
 const PRIVACY_CONTACT = "call or WhatsApp 0742107817";
@@ -347,11 +370,9 @@ const SeekerPrivacyNotice = () => (
   </div>
 );
 
-const FindPage = () => {
-  const [houses, setHouses] = useState([]);
-  const [loadState, setLoadState] = useState("loading"); // "loading" | "ready" | "error"
-  const [reloadKey, setReloadKey] = useState(0);
-  const [filters, setFilters] = useState({ location: "", maxBudget: "", bedrooms: "", area: "" });
+const FindPage = ({ initialFilters }) => {
+  const { houses, loadState, reload } = useHouses();
+  const [filters, setFilters] = useState(initialFilters);
   const [contactModal, setContactModal] = useState(null);
   const [registerModal, setRegisterModal] = useState(false);
   const [seekerForm, setSeekerForm] = useState({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "" });
@@ -360,30 +381,10 @@ const FindPage = () => {
   const [registering, setRegistering] = useState(false);
   const [registerError, setRegisterError] = useState("");
 
-  // Load real houses from the API. The free server can take up to a minute to wake up.
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadState("loading");
-    fetch(`${API_URL.replace(/\/+$/, "")}/api/houses`, { signal: controller.signal })
-      .then(res => {
-        if (!res.ok) throw new Error(`Server replied ${res.status}`);
-        return res.json();
-      })
-      .then(body => {
-        if (!body || body.success !== true || !Array.isArray(body.data)) throw new Error("Unexpected reply");
-        setHouses(body.data.map(toCardHouse));
-        setLoadState("ready");
-      })
-      .catch(err => {
-        if (err.name === "AbortError") return;
-        setLoadState("error");
-      });
-    return () => controller.abort();
-  }, [reloadKey]);
-
+  const areaText = filters.location.trim().toLowerCase();
   const filtered = houses.filter(h => {
     if (h.status !== "available") return false;
-    if (filters.location && !h.location.toLowerCase().includes(filters.location.toLowerCase())) return false;
+    if (areaText && !h.location.toLowerCase().includes(areaText) && !h.area.toLowerCase().includes(areaText)) return false;
     if (filters.maxBudget && h.rent > parseInt(filters.maxBudget)) return false;
     if (filters.bedrooms && h.bedrooms !== parseInt(filters.bedrooms)) return false;
     return true;
@@ -444,7 +445,7 @@ const FindPage = () => {
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 24px" }}>
       <div style={{ marginBottom: 28 }}>
         <h1 style={{ margin: "0 0 6px 0", fontSize: 30, fontWeight: 900, color: COLORS.dark }}>🔍 Find Your House</h1>
-        <p style={{ color: COLORS.gray, margin: 0 }}>Browse verified available houses or register to get personally matched</p>
+        <p style={{ color: COLORS.gray, margin: 0 }}>Browse available houses or register to get personally matched</p>
       </div>
 
       {successMsg && (
@@ -457,8 +458,8 @@ const FindPage = () => {
       <div style={{ background: COLORS.white, borderRadius: 16, padding: 20, marginBottom: 24, boxShadow: "0 2px 12px rgba(0,0,0,0.06)", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, alignItems: "end" }}>
         <Input label="Location" value={filters.location} onChange={v => setFilters({ ...filters, location: v })} placeholder="e.g. Kasarani" />
         <Input label="Max Budget (KES)" value={filters.maxBudget} onChange={v => setFilters({ ...filters, maxBudget: v })} placeholder="e.g. 20000" type="number" />
-        <Input label="Bedrooms" value={filters.bedrooms} onChange={v => setFilters({ ...filters, bedrooms: v })} options={[{ value: "", label: "Any" }, { value: "1", label: "1 Bedroom" }, { value: "2", label: "2 Bedrooms" }, { value: "3", label: "3 Bedrooms" }]} />
-        <button onClick={() => setFilters({ location: "", maxBudget: "", bedrooms: "" })} style={{ background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, cursor: "pointer", height: 42, alignSelf: "end" }}>
+        <Input label="Bedrooms" value={filters.bedrooms} onChange={v => setFilters({ ...filters, bedrooms: v })} options={BEDROOM_FILTER_OPTIONS} />
+        <button onClick={() => setFilters(EMPTY_FILTERS)} style={{ background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, cursor: "pointer", height: 42, alignSelf: "end" }}>
           Clear
         </button>
       </div>
@@ -483,7 +484,7 @@ const FindPage = () => {
             <div style={{ fontSize: 48, marginBottom: 12 }}>⚠️</div>
             <div style={{ fontSize: 18, fontWeight: 700 }}>We couldn't load houses right now</div>
             <div style={{ marginTop: 8, marginBottom: 16 }}>Please check your connection and try again, or register so we can match you.</div>
-            <button onClick={() => setReloadKey(k => k + 1)} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "10px 24px", fontWeight: 700, cursor: "pointer" }}>
+            <button onClick={reload} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "10px 24px", fontWeight: 700, cursor: "pointer" }}>
               Try Again
             </button>
           </div>
@@ -616,7 +617,7 @@ const ListPage = ({ houses, setHouses }) => {
       <p style={{ color: COLORS.gray, marginBottom: 24 }}>Your house is now live. We'll notify you the moment we match a verified seeker. Pay KES 300 only on success.</p>
       <div style={{ background: COLORS.greenPale, borderRadius: 16, padding: 20, marginBottom: 24, textAlign: "left" }}>
         <div style={{ fontWeight: 800, marginBottom: 12, color: COLORS.green }}>📋 Next Steps:</div>
-        {["We review your listing within 24hrs", "We match you with qualified seekers", "You confirm the viewing date", "Seeker moves in — you receive KES 300 success discount"].map((s, i) => (
+        {["We review your listing within 24hrs", "We match you with qualified seekers", "You confirm the viewing date", "Seeker moves in"].map((s, i) => (
           <div key={i} style={{ display: "flex", gap: 10, marginBottom: 8, alignItems: "flex-start" }}>
             <div style={{ background: COLORS.green, color: COLORS.white, width: 20, height: 20, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, flexShrink: 0, marginTop: 2 }}>{i + 1}</div>
             <div style={{ fontSize: 14, color: COLORS.dark }}>{s}</div>
@@ -1021,11 +1022,29 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
 
 // ─── MAIN APP ─────────────────────────────────────────────────────────────────
 
+// The admin page has no menu link. It opens only when the address ends in #admin.
+const isAdminAddress = () => window.location.hash === "#admin";
+
 export default function App() {
-  const [page, setPage] = useState("home");
+  const [page, setPageName] = useState(() => (isAdminAddress() ? "admin" : "home"));
+  const [findFilters, setFindFilters] = useState(EMPTY_FILTERS);
   const [houses, setHouses] = useState(SAMPLE_HOUSES);
   const [seekers, setSeekers] = useState(SAMPLE_SEEKERS);
   const [matches, setMatches] = useState(SAMPLE_MATCHES);
+
+  // Open a page. Filters are only passed by the home page search.
+  const setPage = (next, filters = EMPTY_FILTERS) => {
+    if (isAdminAddress()) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setFindFilters(filters);
+    setPageName(next);
+  };
+
+  // Follow the address if #admin is added or removed while the site is open
+  useEffect(() => {
+    const onHashChange = () => setPageName(p => (isAdminAddress() ? "admin" : p === "admin" ? "home" : p));
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   // Persist to storage
   useEffect(() => {
@@ -1055,8 +1074,8 @@ export default function App() {
 
   const renderPage = () => {
     switch (page) {
-      case "home": return <HomePage setPage={setPage} houses={houses} seekers={seekers} matches={matches} />;
-      case "find": return <FindPage />;
+      case "home": return <HomePage setPage={setPage} />;
+      case "find": return <FindPage initialFilters={findFilters} />;
       case "list": return <ListPage houses={houses} setHouses={setHouses} />;
       case "admin": return <AdminPage houses={houses} setHouses={setHouses} seekers={seekers} setSeekers={setSeekers} matches={matches} setMatches={setMatches} />;
       default: return null;
@@ -1065,14 +1084,19 @@ export default function App() {
 
   return (
     <div style={{ minHeight: "100vh", background: "#F9FAFB", fontFamily: "'Segoe UI', system-ui, sans-serif" }}>
-      <style>{`* { box-sizing: border-box; } button { transition: all 0.15s; } button:hover { opacity: 0.9; } input, textarea, select { font-family: inherit; }`}</style>
+      <style>{`* { box-sizing: border-box; } button { transition: all 0.15s; } button:hover { opacity: 0.9; } input, textarea, select { font-family: inherit; }
+        @media (max-width: 640px) {
+          .vc-nav { padding: 0 10px !important; }
+          .vc-nav-link { padding: 8px 6px !important; font-size: 13px !important; white-space: nowrap; }
+          .vc-nav-link svg, .vc-nav-home { display: none !important; }
+        }`}</style>
       <Navbar page={page} setPage={setPage} />
       {renderPage()}
       {/* Footer */}
       <footer style={{ background: COLORS.dark, color: "#9CA3AF", padding: "24px", textAlign: "center", marginTop: 40, fontSize: 13 }}>
         <div style={{ color: COLORS.white, fontWeight: 800, fontSize: 16, marginBottom: 4 }}>🏡 VacantConnect Kenya</div>
-        <div>Connecting landlords and seekers across Kenya — No brokers, just trust.</div>
-        <div style={{ marginTop: 8, color: "#6B7280" }}>© 2024 VacantConnect</div>
+        <div>Connecting landlords and seekers across Kenya.</div>
+        <div style={{ marginTop: 8, color: "#6B7280" }}>© {new Date().getFullYear()} VacantConnect</div>
       </footer>
     </div>
   );
