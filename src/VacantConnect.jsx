@@ -516,18 +516,13 @@ const FindPage = () => {
               <div style={{ color: COLORS.gray, marginTop: 4 }}>KES {contactModal.rent.toLocaleString()}/month · {contactModal.bedrooms} Bedrooms</div>
             </div>
             <div style={{ background: COLORS.orangePale, borderRadius: 12, padding: 16, marginBottom: 16 }}>
-              <div style={{ fontWeight: 700, marginBottom: 8, color: COLORS.orange }}>💰 Payment First</div>
-              <div style={{ fontSize: 14, color: COLORS.dark }}>Pay <strong>KES 500</strong> to unlock full contact details. M-Pesa to <strong>0712 345 678</strong> (VacantConnect). Send screenshot to WhatsApp to receive contact instantly.</div>
-            </div>
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, color: COLORS.gray, fontSize: 14 }}>
-                <Icon name="phone" size={16} /> Landlord name and phone number are shared after payment.
-              </div>
+              <div style={{ fontWeight: 700, marginBottom: 8, color: COLORS.orange }}>Payments are not open yet</div>
+              <div style={{ fontSize: 14, color: COLORS.dark }}>Please don't send money to anyone for this house. Register as a seeker for free and we'll contact you.</div>
             </div>
             <div style={{ display: "flex", gap: 10 }}>
-              <a href={`https://wa.me/254712345678?text=I want to pay KES 500 for house in ${contactModal.location}`} target="_blank" rel="noreferrer" style={{ flex: 1, background: "#25D366", color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 0", fontWeight: 700, cursor: "pointer", textDecoration: "none", textAlign: "center", fontSize: 14 }}>
-                💬 Pay via WhatsApp
-              </a>
+              <button onClick={() => { setContactModal(null); setRegisterModal(true); }} style={{ flex: 1, background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 0", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>
+                Register as Seeker
+              </button>
               <button onClick={() => setContactModal(null)} style={{ flex: 1, background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: "12px 0", fontWeight: 700, cursor: "pointer" }}>
                 Cancel
               </button>
@@ -1077,7 +1072,7 @@ export default function App() {
       <footer style={{ background: COLORS.dark, color: "#9CA3AF", padding: "24px", textAlign: "center", marginTop: 40, fontSize: 13 }}>
         <div style={{ color: COLORS.white, fontWeight: 800, fontSize: 16, marginBottom: 4 }}>🏡 VacantConnect Kenya</div>
         <div>Connecting landlords and seekers across Kenya — No brokers, just trust.</div>
-        <div style={{ marginTop: 8, color: "#6B7280" }}>© 2024 VacantConnect · WhatsApp: 0712 345 678</div>
+        <div style={{ marginTop: 8, color: "#6B7280" }}>© 2024 VacantConnect</div>
       </footer>
     </div>
   );
