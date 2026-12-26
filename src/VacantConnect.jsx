@@ -614,7 +614,7 @@ const ListPage = ({ houses, setHouses }) => {
     <div style={{ maxWidth: 600, margin: "60px auto", padding: "0 24px", textAlign: "center" }}>
       <div style={{ fontSize: 80, marginBottom: 16 }}>🎉</div>
       <h2 style={{ fontSize: 28, fontWeight: 900, color: COLORS.green }}>House Listed Successfully!</h2>
-      <p style={{ color: COLORS.gray, marginBottom: 24 }}>Your house is now live. We'll notify you the moment we match a verified seeker. Pay KES 300 only on success.</p>
+      <p style={{ color: COLORS.gray, marginBottom: 24 }}>Your house is now live. We'll notify you the moment we match a verified seeker. Listing is free.</p>
       <div style={{ background: COLORS.greenPale, borderRadius: 16, padding: 20, marginBottom: 24, textAlign: "left" }}>
         <div style={{ fontWeight: 800, marginBottom: 12, color: COLORS.green }}>📋 Next Steps:</div>
         {["We review your listing within 24hrs", "We match you with qualified seekers", "You confirm the viewing date", "Seeker moves in"].map((s, i) => (
@@ -633,7 +633,7 @@ const ListPage = ({ houses, setHouses }) => {
   return (
     <div style={{ maxWidth: 700, margin: "0 auto", padding: "32px 24px" }}>
       <h1 style={{ margin: "0 0 6px 0", fontSize: 30, fontWeight: 900, color: COLORS.dark }}>🏠 List Your House</h1>
-      <p style={{ color: COLORS.gray, marginBottom: 24 }}>List FREE. Pay only KES 300 when your house is successfully taken.</p>
+      <p style={{ color: COLORS.gray, marginBottom: 24 }}>Listing your house is free.</p>
 
       {/* Steps indicator */}
       <div style={{ display: "flex", gap: 0, marginBottom: 28 }}>
@@ -705,7 +705,7 @@ const ListPage = ({ houses, setHouses }) => {
               ))}
             </div>
             <div style={{ background: COLORS.orangePale, borderRadius: 10, padding: 12, marginBottom: 20, fontSize: 13, color: COLORS.orange }}>
-              💡 <strong>Free listing.</strong> We only charge KES 300 when your house is successfully rented out.
+              💡 <strong>Free listing.</strong> You pay nothing to list your house.
             </div>
             {saveError && (
               <div style={{ background: "#FEE2E2", borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 13, color: COLORS.red }}>
