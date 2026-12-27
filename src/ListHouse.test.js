@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import App from './App';
 
 // Uses a fake API, so nothing reaches the live database.
-test('after listing a house, the next steps promise no review time', async () => {
+test('listing needs consent, saves it, advertises no fee and promises no review time', async () => {
   global.fetch = jest.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({ success: true, data: { id: '1' } }) }));
   render(<App />);
   const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
@@ -15,6 +15,14 @@ test('after listing a house, the next steps promise no review time', async () =>
   click(/Next/);
   click(/Preview/);
   click(/List My House/);
+  expect(screen.getByRole('alert')).toHaveTextContent(/tick the box/);
+  const saves = () => global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST');
+  expect(saves()).toHaveLength(0);
+  expect(document.body.textContent).toMatch(/not shown on the public listing/);
+  expect(document.body.textContent).not.toMatch(/KES 500/);
+  fireEvent.click(screen.getByRole('checkbox'));
+  click(/List My House/);
   expect(await screen.findByText('We review your listing')).toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/24 ?-?h/i);
+  expect(JSON.parse(saves()[0][1].body)).toMatchObject({ consent: true, consent_version: 'landlord-2026-12-27' });
 });

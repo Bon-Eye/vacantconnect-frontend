@@ -359,23 +359,36 @@ const emptySearchMessage = ({ location, maxBudget, bedrooms }) => [
 
 const PRIVACY_CONTACT = "call or WhatsApp 0742107817";
 
-const SeekerPrivacyNotice = () => (
+// The version of the wording people agree to, saved with each sign-up or listing as proof of consent.
+// Change the date whenever a notice or a tick box sentence below changes.
+const SEEKER_CONSENT_VERSION = "seeker-2026-12-27";
+const LANDLORD_CONSENT_VERSION = "landlord-2026-12-27";
+
+const PrivacyNotice = ({ summary, choice, sharing, keeping }) => (
   <div style={{ background: COLORS.greenPale, borderRadius: 10, padding: 14, marginBottom: 14, fontSize: 13, color: COLORS.dark, lineHeight: 1.5 }}>
-    <div style={{ fontWeight: 800, color: COLORS.green, marginBottom: 6 }}>🔒 How we use your details</div>
-    <div>VacantConnect Kenya collects the details in this form to find you a rental house and contact you about it by phone or WhatsApp. We don't sell them or use them for anything else.</div>
+    <div style={{ fontWeight: 800, color: COLORS.green, marginBottom: 6 }}>🔒 How we look after your details</div>
+    <div>{summary}</div>
     <details style={{ marginTop: 8 }}>
       <summary style={{ cursor: "pointer", fontWeight: 700, color: COLORS.green }}>Read the full privacy notice</summary>
       <ul style={{ margin: "8px 0 0 0", paddingLeft: 18 }}>
-        <li><strong>Your choice:</strong> no law requires you to give us these details. Without your name, phone number and budget, we can't match you.</li>
-        <li><strong>Who sees them:</strong> only the VacantConnect team. We ask you before sharing your name or number with a landlord.</li>
-        <li><strong>Where they are kept:</strong> our service providers store and process them outside Kenya: Supabase (database, Germany) and Render (server, USA).</li>
-        <li><strong>How we protect them:</strong> they are sent over an encrypted connection, and the list of seekers is locked behind an admin key.</li>
-        <li><strong>How long:</strong> we delete them 6 months after you register, or sooner if you ask.</li>
-        <li><strong>Your rights:</strong> you can ask how we use your details, see them, correct them, object to their use or have them deleted. You can withdraw your consent at any time.</li>
+        <li><strong>Your choice:</strong> {choice}</li>
+        <li><strong>Who sees them:</strong> {sharing}</li>
+        <li><strong>Where they are kept:</strong> with established cloud providers, on password-protected servers in Germany (Supabase, our database) and the USA (Render, our server). Privacy laws there differ from Kenya's, so your rights could be harder to use there.</li>
+        <li><strong>How we protect them:</strong> they are sent over an encrypted connection, and our lists are locked behind an admin key.</li>
+        <li><strong>How long:</strong> {keeping}</li>
+        <li><strong>Proof of your yes:</strong> we save the date and the version of this notice you agreed to.</li>
+        <li><strong>Your rights:</strong> you can ask how we use your details, see them, correct them, object to their use or have them deleted. You can change your mind at any time.</li>
         <li><strong>Contact us:</strong> {PRIVACY_CONTACT}. You can also complain to the Office of the Data Protection Commissioner at odpc.go.ke.</li>
       </ul>
     </details>
   </div>
+);
+
+const TickBox = ({ checked, onChange, children }) => (
+  <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, color: COLORS.dark, lineHeight: 1.5, marginBottom: 14, cursor: "pointer" }}>
+    <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ marginTop: 3, flexShrink: 0 }} />
+    <span>{children}</span>
+  </label>
 );
 
 const FindPage = ({ initialFilters }) => {
@@ -383,9 +396,10 @@ const FindPage = ({ initialFilters }) => {
   const [filters, setFilters] = useState(initialFilters);
   const [contactModal, setContactModal] = useState(null);
   const [registerModal, setRegisterModal] = useState(false);
-  const [seekerForm, setSeekerForm] = useState({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "" });
+  const [seekerForm, setSeekerForm] = useState({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "", email: "" });
   const [successMsg, setSuccessMsg] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [marketing, setMarketing] = useState(false); // optional news and offers
   const [registering, setRegistering] = useState(false);
   const [registerError, setRegisterError] = useState("");
   const [searchAlert, setSearchAlert] = useState(false); // true when the form was opened from an empty search
@@ -430,6 +444,7 @@ const FindPage = ({ initialFilters }) => {
     const name = seekerForm.name.trim();
     // Store every number as 07... or 01... so the API can spot repeat sign-ups
     const contact = seekerForm.contact.replace(/[\s()-]/g, "").replace(/^\+?254/, "0");
+    const email = seekerForm.email.trim();
     const budget = parseInt(seekerForm.budget);
     if (!name || !contact || !seekerForm.budget) {
       setRegisterError("Please fill in your name, phone number and budget."); return;
@@ -437,11 +452,14 @@ const FindPage = ({ initialFilters }) => {
     if (!/^0[17]\d{8}$/.test(contact)) {
       setRegisterError("Please enter a Kenyan phone number, for example 0712345678."); return;
     }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setRegisterError("Please check your email address, or leave it empty."); return;
+    }
     if (!(budget > 0)) {
       setRegisterError("Please enter a budget above 0."); return;
     }
     if (!agreed) {
-      setRegisterError("Please read the privacy notice and tick the box to continue."); return;
+      setRegisterError("Please read the privacy notice and tick the first box to continue."); return;
     }
     setRegistering(true);
     setRegisterError("");
@@ -457,6 +475,10 @@ const FindPage = ({ initialFilters }) => {
           location: seekerForm.location.trim() || null,
           bedrooms: parseInt(seekerForm.bedrooms) || null,
           move_in_date: seekerForm.moveIn || null,
+          email: email || null,
+          marketing,
+          consent: agreed,
+          consent_version: SEEKER_CONSENT_VERSION,
         }),
       });
       if (res.status === 429) {
@@ -469,8 +491,9 @@ const FindPage = ({ initialFilters }) => {
         ? "Saved. We'll WhatsApp you when a matching house comes up."
         : `✅ ${name}, you're registered! We'll WhatsApp you when a matching house comes up.`);
       setRegisterModal(false);
-      setSeekerForm({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "" });
+      setSeekerForm({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "", email: "" });
       setAgreed(false);
+      setMarketing(false);
     } catch (err) {
       setRegisterError("We couldn't save your details right now. Please check your connection and press Register again.");
     } finally {
@@ -583,18 +606,26 @@ const FindPage = ({ initialFilters }) => {
 
       {/* Register Seeker Modal */}
       <Modal open={registerModal} onClose={() => setRegisterModal(false)} title="Register as House Seeker">
-        <p style={{ color: COLORS.gray, marginBottom: 16, fontSize: 14 }}>We'll match you with the perfect house. Registering is free.</p>
+        <p style={{ color: COLORS.gray, marginBottom: 16, fontSize: 14 }}>Tell us what you're looking for and we'll WhatsApp you when a matching house comes up. Registering is free.</p>
         <Input label="Full Name" value={seekerForm.name} onChange={v => setSeekerForm({ ...seekerForm, name: v })} required placeholder="e.g. John Kamau" />
         <Input label="Phone (WhatsApp)" value={seekerForm.contact} onChange={v => setSeekerForm({ ...seekerForm, contact: v })} required placeholder="e.g. 0712345678" />
+        <Input label="Email (optional)" value={seekerForm.email} onChange={v => setSeekerForm({ ...seekerForm, email: v })} type="email" placeholder="e.g. john@example.com" hint="In case we can't reach you on WhatsApp." />
         <Input label="Max Budget (KES/month)" value={seekerForm.budget} onChange={v => setSeekerForm({ ...seekerForm, budget: v })} required type="number" placeholder="e.g. 20000" />
         <Input label="Preferred Location" value={seekerForm.location} onChange={v => setSeekerForm({ ...seekerForm, location: v })} placeholder="e.g. Kasarani, Rongai" />
         <Input label="Bedrooms Needed" value={seekerForm.bedrooms} onChange={v => setSeekerForm({ ...seekerForm, bedrooms: v })} options={[{ value: "", label: "Any" }, { value: "1", label: "1 Bedroom" }, { value: "2", label: "2 Bedrooms" }, { value: "3", label: "3 Bedrooms" }]} />
         <Input label="Preferred Move-in Date" value={seekerForm.moveIn} onChange={v => setSeekerForm({ ...seekerForm, moveIn: v })} type="date" />
-        <SeekerPrivacyNotice />
-        <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, color: COLORS.dark, marginBottom: 14, cursor: "pointer" }}>
-          <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} style={{ marginTop: 3 }} />
-          <span>I am 18 or older. I agree to VacantConnect using my details to find me a house, and to storing them outside Kenya as described above.</span>
-        </label>
+        <PrivacyNotice
+          summary="We use your details to find you a home and to call, WhatsApp or email you about it. We never sell them."
+          choice="no law requires you to give us these details. Without your name, phone number and budget, we can't match you. Your email is optional."
+          sharing="only the VacantConnect team. We ask you before sharing your name or number with a landlord."
+          keeping="we keep your details while you're looking for a home. If you choose to get news and offers, we keep them until you opt out. Ask us to delete them at any time."
+        />
+        <TickBox checked={agreed} onChange={setAgreed}>
+          I am 18 or older. I agree to VacantConnect using my details to find me a home, and to storing them in Germany and the USA as described above. <span style={{ color: COLORS.orange }}>*</span>
+        </TickBox>
+        <TickBox checked={marketing} onChange={setMarketing}>
+          <strong>Optional:</strong> Yes, send me new houses, tips and offers by WhatsApp, SMS or email. I can stop at any time.
+        </TickBox>
         {registerError && (
           <div role="alert" style={{ background: "#FEE2E2", borderRadius: 10, padding: 12, marginBottom: 14, fontSize: 13, color: COLORS.red }}>
             {registerError}
@@ -616,6 +647,7 @@ const ListPage = ({ houses, setHouses }) => {
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [agreed, setAgreed] = useState(false);
 
   const amenityOptions = ["Water", "Electricity", "Parking", "Security", "Balcony", "WiFi", "Borehole", "Generator"];
 
@@ -629,6 +661,9 @@ const ListPage = ({ houses, setHouses }) => {
       alert("Please fill in all required fields."); return;
     }
     if (saving) return;
+    if (!agreed) {
+      setSaveError("Please read the privacy notice and tick the box to continue."); return;
+    }
     setSaving(true);
     setSaveError("");
     try {
@@ -645,6 +680,8 @@ const ListPage = ({ houses, setHouses }) => {
           amenities: form.amenities,
           description: form.description.trim() || null,
           available_date: form.available || null,
+          consent: agreed,
+          consent_version: LANDLORD_CONSENT_VERSION,
         }),
       });
       const body = await res.json().catch(() => null);
@@ -673,7 +710,7 @@ const ListPage = ({ houses, setHouses }) => {
           </div>
         ))}
       </div>
-      <button onClick={() => { setSuccess(false); setSaveError(""); setStep(1); setForm({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "1", amenities: [], available: "", description: "" }); }} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 28px", fontWeight: 700, cursor: "pointer" }}>
+      <button onClick={() => { setSuccess(false); setSaveError(""); setAgreed(false); setStep(1); setForm({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "1", amenities: [], available: "", description: "" }); }} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 28px", fontWeight: 700, cursor: "pointer" }}>
         List Another House
       </button>
     </div>
@@ -756,8 +793,17 @@ const ListPage = ({ houses, setHouses }) => {
             <div style={{ background: COLORS.orangePale, borderRadius: 10, padding: 12, marginBottom: 20, fontSize: 13, color: COLORS.orange }}>
               💡 <strong>Free listing.</strong> You pay nothing to list your house.
             </div>
+            <PrivacyNotice
+              summary="We use your details to list your house and to contact you about it. Your name and number are not shown on the public listing. We give them to people we match with your house, so they can contact you. We never sell them."
+              choice="no law requires you to give us these details. Without your name, number, location and rent, we can't list your house."
+              sharing="the VacantConnect team, and people we match with your house. The house details and description are public, so please don't put your number in the description."
+              keeping="we keep your details while your house is listed with us. Ask us to take the listing down or delete your details at any time."
+            />
+            <TickBox checked={agreed} onChange={setAgreed}>
+              I am 18 or older. I agree to VacantConnect listing my house, giving my name and number to people it matches with the house, and storing my details in Germany and the USA as described above. <span style={{ color: COLORS.orange }}>*</span>
+            </TickBox>
             {saveError && (
-              <div style={{ background: "#FEE2E2", borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 13, color: COLORS.red }}>
+              <div role="alert" style={{ background: "#FEE2E2", borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 13, color: COLORS.red }}>
                 {saveError}
               </div>
             )}

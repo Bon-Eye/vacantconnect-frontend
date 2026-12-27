@@ -72,22 +72,23 @@ test('search alert: the form is filled in, still needs consent, and saves', asyn
   expect(screen.getByPlaceholderText('e.g. Kasarani, Rongai')).toHaveValue('Ruiru');
   expect(screen.getAllByPlaceholderText('e.g. 20000')[1]).toHaveValue(20000);
   expect(screen.getAllByRole('combobox')[1]).toHaveValue('2');
-  expect(screen.getByText('🔒 How we use your details')).toBeInTheDocument();
-  expect(screen.getByRole('checkbox')).not.toBeChecked();
+  expect(screen.getByText('🔒 How we look after your details')).toBeInTheDocument();
+  screen.getAllByRole('checkbox').forEach(box => expect(box).not.toBeChecked());
   expect(document.body.textContent).toMatch(/Registering is free\./);
   expect(document.body.textContent).not.toMatch(BANNED_WORDING);
 
   type(screen.getByPlaceholderText('e.g. John Kamau'), 'Test Person');
   type(screen.getByPlaceholderText('e.g. 0712345678'), '0712000000');
   click(/Register — FREE/);
-  expect(screen.getByRole('alert')).toHaveTextContent(/tick the box/);
+  expect(screen.getByRole('alert')).toHaveTextContent(/tick the first box/);
   expect(seekerCalls()).toHaveLength(0);
 
-  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('checkbox', { name: /I am 18 or older/ }));
   click(/Register — FREE/);
   expect(await screen.findByRole('status')).toHaveTextContent(/^Saved\. We'll WhatsApp you when a matching house comes up\.$/);
   expect(JSON.parse(seekerCalls()[0][1].body)).toEqual({
     name: 'Test Person', contact: '0712000000', budget: 20000, location: 'Ruiru', bedrooms: 2, move_in_date: null,
+    email: null, marketing: false, consent: true, consent_version: 'seeker-2026-12-27',
   });
 });
 
@@ -97,7 +98,7 @@ test('ordinary sign-up mentions no fee and no 24-hour promise', async () => {
   type(screen.getByPlaceholderText('e.g. John Kamau'), 'Test Person');
   type(screen.getByPlaceholderText('e.g. 0712345678'), '0712000000');
   type(screen.getAllByPlaceholderText('e.g. 20000')[1], '15000');
-  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('checkbox', { name: /I am 18 or older/ }));
   click(/Register — FREE/);
   const status = await screen.findByRole('status');
   expect(status).toHaveTextContent(/you're registered/);

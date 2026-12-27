@@ -13,5 +13,5 @@ test('house details ask for no money and lead to the free sign-up form', async (
   expect(document.querySelector('a[href*="wa.me"]')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Register as Seeker' }));
   expect(screen.queryByText('Payments are not open yet')).toBeNull();
-  expect(screen.getByText('🔒 How we use your details')).toBeInTheDocument();
+  expect(screen.getByText('🔒 How we look after your details')).toBeInTheDocument();
 });
