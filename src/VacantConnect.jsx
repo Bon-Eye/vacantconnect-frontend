@@ -125,7 +125,7 @@ const HouseCard = ({ house, onContact, compact }) => (
           <div style={{ fontSize: 13, color: COLORS.gray }}>{house.area}</div>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontWeight: 800, fontSize: 17, color: COLORS.orange }}>KES {house.rent.toLocaleString()}</div>
+          <div style={{ fontWeight: 800, fontSize: 17, color: COLORS.orange, whiteSpace: "nowrap" }}>KES {house.rent.toLocaleString()}</div>
           <div style={{ fontSize: 11, color: COLORS.gray }}>/month</div>
         </div>
       </div>
@@ -150,10 +150,10 @@ const Modal = ({ open, onClose, title, children }) => {
   if (!open) return null;
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-      <div style={{ background: COLORS.white, borderRadius: 20, padding: 30, maxWidth: 500, width: "100%", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+      <div className="vc-modal" style={{ background: COLORS.white, borderRadius: 20, padding: 30, maxWidth: 500, width: "100%", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: COLORS.dark }}>{title}</h2>
-          <button onClick={onClose} style={{ background: COLORS.grayLight, border: "none", borderRadius: 8, padding: 8, cursor: "pointer" }}>
+          <button onClick={onClose} aria-label="Close" style={{ background: COLORS.grayLight, border: "none", borderRadius: 8, padding: 8, cursor: "pointer" }}>
             <Icon name="x" size={18} />
           </button>
         </div>
@@ -193,10 +193,10 @@ const Navbar = ({ page, setPage }) => {
   return (
     <nav className="vc-nav" style={{ background: COLORS.green, padding: "0 24px", position: "sticky", top: 0, zIndex: 100, boxShadow: "0 2px 16px rgba(0,0,0,0.15)" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", height: 64 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }} onClick={() => setPage("home")}>
-          <span style={{ fontSize: 28 }}>🏡</span>
+        <div className="vc-brand" style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }} onClick={() => setPage("home")}>
+          <span className="vc-brand-icon" style={{ fontSize: 28 }}>🏡</span>
           <div>
-            <div style={{ color: COLORS.white, fontWeight: 900, fontSize: 18, letterSpacing: -0.5 }}>VacantConnect</div>
+            <div className="vc-brand-name" style={{ color: COLORS.white, fontWeight: 900, fontSize: 18, letterSpacing: -0.5 }}>VacantConnect</div>
             <div style={{ color: "#A5D6A7", fontSize: 10, letterSpacing: 1 }}>KENYA</div>
           </div>
         </div>
@@ -229,7 +229,7 @@ const HomePage = ({ setPage }) => {
   return (
     <div>
       {/* Hero */}
-      <div style={{ background: `linear-gradient(135deg, ${COLORS.green} 0%, ${COLORS.greenLight} 50%, #388E3C 100%)`, padding: "80px 24px", textAlign: "center", position: "relative", overflow: "hidden" }}>
+      <div className="vc-hero" style={{ background: `linear-gradient(135deg, ${COLORS.green} 0%, ${COLORS.greenLight} 50%, #388E3C 100%)`, padding: "80px 24px", textAlign: "center", position: "relative", overflow: "hidden" }}>
         <div style={{ position: "absolute", inset: 0, backgroundImage: "radial-gradient(circle at 20% 50%, rgba(255,255,255,0.05) 0%, transparent 50%), radial-gradient(circle at 80% 20%, rgba(255,165,0,0.08) 0%, transparent 40%)" }} />
         <div style={{ position: "relative", maxWidth: 700, margin: "0 auto" }}>
           <div style={{ display: "inline-block", background: "rgba(255,255,255,0.15)", borderRadius: 30, padding: "6px 18px", color: COLORS.white, fontSize: 13, fontWeight: 700, marginBottom: 20, letterSpacing: 0.5 }}>
@@ -264,7 +264,7 @@ const HomePage = ({ setPage }) => {
             View All →
           </button>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 20 }}>
           {latest.map(h => (
             <HouseCard key={h.id} house={h} onContact={() => setPage("find")} />
           ))}
@@ -508,7 +508,7 @@ const FindPage = ({ initialFilters }) => {
         </button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 20 }}>
         {loadState === "loading" && (
           <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 48, color: COLORS.gray }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>⏳</div>
@@ -666,7 +666,7 @@ const ListPage = ({ houses, setHouses }) => {
       <p style={{ color: COLORS.gray, marginBottom: 24 }}>Your house is now live. We'll notify you the moment we match a verified seeker. Listing is free.</p>
       <div style={{ background: COLORS.greenPale, borderRadius: 16, padding: 20, marginBottom: 24, textAlign: "left" }}>
         <div style={{ fontWeight: 800, marginBottom: 12, color: COLORS.green }}>📋 Next Steps:</div>
-        {["We review your listing within 24hrs", "We match you with qualified seekers", "You confirm the viewing date", "Seeker moves in"].map((s, i) => (
+        {["We review your listing", "We match you with qualified seekers", "You confirm the viewing date", "Seeker moves in"].map((s, i) => (
           <div key={i} style={{ display: "flex", gap: 10, marginBottom: 8, alignItems: "flex-start" }}>
             <div style={{ background: COLORS.green, color: COLORS.white, width: 20, height: 20, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, flexShrink: 0, marginTop: 2 }}>{i + 1}</div>
             <div style={{ fontSize: 14, color: COLORS.dark }}>{s}</div>
@@ -842,7 +842,7 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
 
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "24px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 28, fontWeight: 900, color: COLORS.dark }}>⚙️ Admin Dashboard</h1>
           <p style={{ margin: "4px 0 0", color: COLORS.gray, fontSize: 14 }}>VacantConnect Kenya — Control Centre</p>
@@ -853,7 +853,7 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
       </div>
 
       {/* Tabs */}
-      <div style={{ display: "flex", gap: 4, marginBottom: 24, background: COLORS.grayLight, padding: 4, borderRadius: 12, width: "fit-content" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 24, background: COLORS.grayLight, padding: 4, borderRadius: 12, width: "fit-content" }}>
         {tabs.map(t => (
           <button key={t.key} onClick={() => setActiveTab(t.key)} style={{ padding: "8px 18px", borderRadius: 10, border: "none", background: activeTab === t.key ? COLORS.white : "transparent", color: activeTab === t.key ? COLORS.dark : COLORS.gray, fontWeight: activeTab === t.key ? 700 : 500, cursor: "pointer", fontSize: 14, boxShadow: activeTab === t.key ? "0 2px 8px rgba(0,0,0,0.08)" : "none", whiteSpace: "nowrap" }}>
             {t.label}
@@ -876,7 +876,7 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
             <h3 style={{ margin: "0 0 16px 0", fontWeight: 800 }}>🚨 Needs Attention</h3>
             <div style={{ display: "grid", gap: 10 }}>
               {houses.filter(h => !h.verified && h.status === "available").map(h => (
-                <div key={h.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: COLORS.orangePale, borderRadius: 10, padding: "10px 16px" }}>
+                <div key={h.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, background: COLORS.orangePale, borderRadius: 10, padding: "10px 16px" }}>
                   <div>
                     <span style={{ fontWeight: 700 }}>{h.location}</span>
                     <span style={{ color: COLORS.gray, fontSize: 13, marginLeft: 8 }}>by {h.landlordName} — KES {h.rent.toLocaleString()}</span>
@@ -900,13 +900,13 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
                 const s = seekers.find(x => x.id === m.seekerId);
                 const h = houses.find(x => x.id === m.houseId);
                 return (
-                  <div key={m.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${COLORS.grayLight}` }}>
+                  <div key={m.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: `1px solid ${COLORS.grayLight}` }}>
                     <div style={{ fontSize: 14 }}>
                       <span style={{ fontWeight: 700 }}>{s?.name || "Unknown"}</span>
                       <span style={{ color: COLORS.gray }}> matched with </span>
                       <span style={{ fontWeight: 700 }}>{h?.location || "Unknown"}</span>
                     </div>
-                    <div style={{ textAlign: "right" }}>
+                    <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                       <Badge color="green">KES {(m.seekerFee + m.landlordFee).toLocaleString()}</Badge>
                       <div style={{ fontSize: 11, color: COLORS.gray, marginTop: 2 }}>{m.date}</div>
                     </div>
@@ -921,7 +921,7 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
       {/* HOUSES */}
       {activeTab === "houses" && (
         <div>
-          <div style={{ background: COLORS.white, borderRadius: 16, overflow: "hidden", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
+          <div style={{ background: COLORS.white, borderRadius: 16, overflowX: "auto", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr style={{ background: COLORS.grayLight }}>
@@ -958,7 +958,7 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
 
       {/* SEEKERS */}
       {activeTab === "seekers" && (
-        <div style={{ background: COLORS.white, borderRadius: 16, overflow: "hidden", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
+        <div style={{ background: COLORS.white, borderRadius: 16, overflowX: "auto", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ background: COLORS.grayLight }}>
@@ -987,12 +987,12 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
       {/* MATCHES */}
       {activeTab === "matches" && (
         <div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginBottom: 20 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginBottom: 20 }}>
             <StatCard label="Total Matches" value={matches.length} icon="link" color={COLORS.green} />
             <StatCard label="Seeker Fees" value={`KES ${matches.reduce((s, m) => s + m.seekerFee, 0).toLocaleString()}`} icon="money" color={COLORS.blue} />
             <StatCard label="Landlord Fees" value={`KES ${matches.reduce((s, m) => s + m.landlordFee, 0).toLocaleString()}`} icon="key" color={COLORS.orange} />
           </div>
-          <div style={{ background: COLORS.white, borderRadius: 16, overflow: "hidden", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
+          <div style={{ background: COLORS.white, borderRadius: 16, overflowX: "auto", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr style={{ background: COLORS.grayLight }}>
@@ -1138,6 +1138,16 @@ export default function App() {
           .vc-nav { padding: 0 10px !important; }
           .vc-nav-link { padding: 8px 6px !important; font-size: 13px !important; white-space: nowrap; }
           .vc-nav-link svg, .vc-nav-home { display: none !important; }
+          button { min-height: 44px; min-width: 44px; }
+          input:not([type=checkbox]), select, textarea { font-size: 16px !important; } /* below 16px, iPhones zoom in when you tap a box */
+          .vc-hero { padding: 40px 16px !important; }
+          .vc-modal { padding: 20px !important; }
+          td, th { white-space: nowrap; }
+        }
+        @media (max-width: 360px) {
+          .vc-brand { gap: 5px !important; }
+          .vc-brand-icon { font-size: 22px !important; }
+          .vc-brand-name { font-size: 15px !important; }
         }`}</style>
       <Navbar page={page} setPage={setPage} />
       {renderPage()}
