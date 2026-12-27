@@ -347,6 +347,14 @@ const useHouses = () => {
 const EMPTY_FILTERS = { location: "", maxBudget: "", bedrooms: "" };
 const BEDROOM_FILTER_OPTIONS = [{ value: "", label: "Any" }, { value: "1", label: "1 Bedroom" }, { value: "2", label: "2 Bedrooms" }, { value: "3", label: "3 Bedrooms" }];
 
+// For example "No 2-bedroom in Ruiru under KES 20,000 yet." Empty filters are left out.
+const emptySearchMessage = ({ location, maxBudget, bedrooms }) => [
+  bedrooms ? `No ${bedrooms}-bedroom` : "No houses",
+  location.trim() && `in ${location.trim()}`,
+  maxBudget && `under KES ${parseInt(maxBudget).toLocaleString()}`,
+  "yet.",
+].filter(Boolean).join(" ");
+
 // ─── PRIVACY NOTICE ───────────────────────────────────────────────────────────
 
 const PRIVACY_CONTACT = "call or WhatsApp 0742107817";
@@ -380,15 +388,41 @@ const FindPage = ({ initialFilters }) => {
   const [agreed, setAgreed] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [registerError, setRegisterError] = useState("");
+  const [searchAlert, setSearchAlert] = useState(false); // true when the form was opened from an empty search
+  const successRef = useRef(null);
 
   const areaText = filters.location.trim().toLowerCase();
-  const filtered = houses.filter(h => {
+  const hasFilters = !!(areaText || filters.maxBudget || filters.bedrooms);
+  const overBudget = h => !!filters.maxBudget && h.rent > parseInt(filters.maxBudget);
+  const fitsAreaAndBedrooms = houses.filter(h => {
     if (h.status !== "available") return false;
     if (areaText && !h.location.toLowerCase().includes(areaText) && !h.area.toLowerCase().includes(areaText)) return false;
-    if (filters.maxBudget && h.rent > parseInt(filters.maxBudget)) return false;
     if (filters.bedrooms && h.bedrooms !== parseInt(filters.bedrooms)) return false;
     return true;
   });
+  const filtered = fitsAreaAndBedrooms.filter(h => !overBudget(h));
+  // Nothing fits the budget: offer the 3 cheapest houses in the same area that cost more
+  const closeMatches = areaText && filtered.length === 0
+    ? fitsAreaAndBedrooms.filter(overBudget).sort((a, b) => a.rent - b.rent).slice(0, 3)
+    : [];
+
+  const openRegister = () => {
+    setSearchAlert(false);
+    setRegisterModal(true);
+  };
+
+  // Open the sign-up form with the empty search already filled in
+  const openSearchAlert = () => {
+    setSeekerForm(f => ({ ...f, location: filters.location.trim(), budget: filters.maxBudget, bedrooms: filters.bedrooms }));
+    setRegisterError("");
+    setSearchAlert(true);
+    setRegisterModal(true);
+  };
+
+  // The message is at the top of the page, so bring it into view on phones
+  useEffect(() => {
+    if (successMsg) successRef.current?.scrollIntoView?.({ block: "center" });
+  }, [successMsg]);
 
   // Save the seeker to the database through the API. The free server can take up to a minute to wake up.
   const handleRegister = async () => {
@@ -411,6 +445,7 @@ const FindPage = ({ initialFilters }) => {
     }
     setRegistering(true);
     setRegisterError("");
+    setSuccessMsg("");
     try {
       const res = await fetch(`${API_URL.replace(/\/+$/, "")}/api/seekers`, {
         method: "POST",
@@ -430,7 +465,9 @@ const FindPage = ({ initialFilters }) => {
       }
       const body = await res.json().catch(() => null);
       if (!res.ok || !body || body.success !== true) throw new Error("Save failed");
-      setSuccessMsg(`✅ ${name}, you're registered! We'll WhatsApp you within 24hrs with matching houses.`);
+      setSuccessMsg(searchAlert
+        ? "Saved. We'll WhatsApp you when a matching house comes up."
+        : `✅ ${name}, you're registered! We'll WhatsApp you when a matching house comes up.`);
       setRegisterModal(false);
       setSeekerForm({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "" });
       setAgreed(false);
@@ -449,7 +486,7 @@ const FindPage = ({ initialFilters }) => {
       </div>
 
       {successMsg && (
-        <div style={{ background: COLORS.greenPale, border: `1px solid ${COLORS.greenLight}`, borderRadius: 12, padding: 16, marginBottom: 20, color: COLORS.greenLight, fontWeight: 600 }}>
+        <div ref={successRef} role="status" style={{ background: COLORS.greenPale, border: `1px solid ${COLORS.greenLight}`, borderRadius: 12, padding: 16, marginBottom: 20, color: COLORS.greenLight, fontWeight: 600 }}>
           {successMsg}
         </div>
       )}
@@ -466,7 +503,7 @@ const FindPage = ({ initialFilters }) => {
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <span style={{ color: COLORS.gray, fontSize: 14 }}>{loadState === "ready" ? `${filtered.length} houses found` : ""}</span>
-        <button onClick={() => setRegisterModal(true)} style={{ background: COLORS.orange, color: COLORS.white, border: "none", borderRadius: 50, padding: "10px 22px", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>
+        <button onClick={openRegister} style={{ background: COLORS.orange, color: COLORS.white, border: "none", borderRadius: 50, padding: "10px 22px", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>
           + Register as Seeker
         </button>
       </div>
@@ -492,20 +529,32 @@ const FindPage = ({ initialFilters }) => {
         {loadState === "ready" && filtered.map(h => (
           <HouseCard key={h.id} house={h} onContact={setContactModal} />
         ))}
-        {loadState === "ready" && houses.length === 0 && (
-          <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 48, color: COLORS.gray }}>
+        {loadState === "ready" && filtered.length === 0 && (
+          <div style={{ gridColumn: "1/-1", textAlign: "center", padding: "40px 16px", color: COLORS.gray }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>🏡</div>
-            <div style={{ fontSize: 18, fontWeight: 700 }}>No houses listed yet</div>
-            <div style={{ marginTop: 8 }}>New houses are added every week. Register as a seeker and we'll WhatsApp you when one fits.</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: COLORS.dark, overflowWrap: "anywhere" }}>{hasFilters ? emptySearchMessage(filters) : "No houses listed yet"}</div>
+            <div style={{ marginTop: 8, marginBottom: 20 }}>Leave your number and we'll WhatsApp you when a matching house comes up.</div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+              <button onClick={openSearchAlert} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 24px", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
+                Tell me when one comes up
+              </button>
+              {hasFilters && (
+                <button onClick={() => setFilters(EMPTY_FILTERS)} style={{ background: COLORS.white, color: COLORS.green, border: `1.5px solid ${COLORS.green}`, borderRadius: 10, padding: "12px 24px", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
+                  Clear filters
+                </button>
+              )}
+            </div>
           </div>
         )}
-        {loadState === "ready" && houses.length > 0 && filtered.length === 0 && (
-          <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 48, color: COLORS.gray }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>🏠</div>
-            <div style={{ fontSize: 18, fontWeight: 700 }}>No houses match your filters</div>
-            <div style={{ marginTop: 8 }}>Try adjusting your search or register so we can match you manually</div>
+        {loadState === "ready" && closeMatches.length > 0 && (
+          <div style={{ gridColumn: "1/-1" }}>
+            <h2 style={{ margin: "0 0 4px 0", fontSize: 20, fontWeight: 800, color: COLORS.dark }}>Close matches</h2>
+            <div style={{ fontSize: 14, color: COLORS.gray }}>Same area, but above your budget.</div>
           </div>
         )}
+        {loadState === "ready" && closeMatches.map(h => (
+          <HouseCard key={h.id} house={h} onContact={setContactModal} />
+        ))}
       </div>
 
       {/* Contact Modal */}
@@ -521,7 +570,7 @@ const FindPage = ({ initialFilters }) => {
               <div style={{ fontSize: 14, color: COLORS.dark }}>Please don't send money to anyone for this house. Register as a seeker for free and we'll contact you.</div>
             </div>
             <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => { setContactModal(null); setRegisterModal(true); }} style={{ flex: 1, background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 0", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>
+              <button onClick={() => { setContactModal(null); openRegister(); }} style={{ flex: 1, background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 0", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>
                 Register as Seeker
               </button>
               <button onClick={() => setContactModal(null)} style={{ flex: 1, background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: "12px 0", fontWeight: 700, cursor: "pointer" }}>
@@ -534,7 +583,7 @@ const FindPage = ({ initialFilters }) => {
 
       {/* Register Seeker Modal */}
       <Modal open={registerModal} onClose={() => setRegisterModal(false)} title="Register as House Seeker">
-        <p style={{ color: COLORS.gray, marginBottom: 16, fontSize: 14 }}>We'll match you with the perfect house.</p>
+        <p style={{ color: COLORS.gray, marginBottom: 16, fontSize: 14 }}>We'll match you with the perfect house. Registering is free.</p>
         <Input label="Full Name" value={seekerForm.name} onChange={v => setSeekerForm({ ...seekerForm, name: v })} required placeholder="e.g. John Kamau" />
         <Input label="Phone (WhatsApp)" value={seekerForm.contact} onChange={v => setSeekerForm({ ...seekerForm, contact: v })} required placeholder="e.g. 0712345678" />
         <Input label="Max Budget (KES/month)" value={seekerForm.budget} onChange={v => setSeekerForm({ ...seekerForm, budget: v })} required type="number" placeholder="e.g. 20000" />
