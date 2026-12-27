@@ -430,7 +430,7 @@ const FindPage = ({ initialFilters }) => {
       }
       const body = await res.json().catch(() => null);
       if (!res.ok || !body || body.success !== true) throw new Error("Save failed");
-      setSuccessMsg(`✅ ${name}, you're registered! We'll WhatsApp you within 24hrs with matching houses. Pay KES 500 only when matched.`);
+      setSuccessMsg(`✅ ${name}, you're registered! We'll WhatsApp you within 24hrs with matching houses.`);
       setRegisterModal(false);
       setSeekerForm({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "" });
       setAgreed(false);
@@ -534,7 +534,7 @@ const FindPage = ({ initialFilters }) => {
 
       {/* Register Seeker Modal */}
       <Modal open={registerModal} onClose={() => setRegisterModal(false)} title="Register as House Seeker">
-        <p style={{ color: COLORS.gray, marginBottom: 16, fontSize: 14 }}>We'll match you with the perfect house. Pay KES 500 only when successfully matched.</p>
+        <p style={{ color: COLORS.gray, marginBottom: 16, fontSize: 14 }}>We'll match you with the perfect house.</p>
         <Input label="Full Name" value={seekerForm.name} onChange={v => setSeekerForm({ ...seekerForm, name: v })} required placeholder="e.g. John Kamau" />
         <Input label="Phone (WhatsApp)" value={seekerForm.contact} onChange={v => setSeekerForm({ ...seekerForm, contact: v })} required placeholder="e.g. 0712345678" />
         <Input label="Max Budget (KES/month)" value={seekerForm.budget} onChange={v => setSeekerForm({ ...seekerForm, budget: v })} required type="number" placeholder="e.g. 20000" />
