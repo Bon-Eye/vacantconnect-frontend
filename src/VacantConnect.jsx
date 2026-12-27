@@ -459,8 +459,8 @@ const FindPage = ({ initialFilters }) => {
           move_in_date: seekerForm.moveIn || null,
         }),
       });
-      if (res.status === 409) {
-        setRegisterError("This phone number is already registered. We'll contact you when a house fits.");
+      if (res.status === 429) {
+        setRegisterError(`We couldn't save this search. Please ${PRIVACY_CONTACT} and we'll help you.`);
         return;
       }
       const body = await res.json().catch(() => null);

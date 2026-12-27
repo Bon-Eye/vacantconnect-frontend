@@ -47,7 +47,7 @@ test('saves the seeker, then shows success and closes the form', async () => {
 });
 
 test.each([
-  ['number already registered', () => Promise.resolve({ ok: false, status: 409, json: async () => ({ success: false }) }), /already registered/],
+  ['too many searches', () => Promise.resolve({ ok: false, status: 429, json: async () => ({ success: false }) }), /couldn't save this search\. Please call or WhatsApp/],
   ['server error', () => Promise.resolve({ ok: false, status: 500, json: async () => ({ success: false }) }), /couldn't save/],
   ['no connection', () => Promise.reject(new Error('offline')), /couldn't save/],
 ])('%s: shows an error and keeps what was typed', async (_name, reply, message) => {
