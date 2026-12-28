@@ -34,5 +34,6 @@ test('listing needs consent, saves it, advertises no fee and promises no review 
   click(/List My House/);
   expect(await screen.findByText('We review your listing')).toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/24 ?-?h/i);
+  expect(document.body.textContent).not.toMatch(/seeker/i);
   expect(JSON.parse(saves()[0][1].body)).toMatchObject({ bedrooms: 0, consent: true, consent_version: 'landlord-2026-12-27' });
 });

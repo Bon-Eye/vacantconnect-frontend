@@ -367,6 +367,33 @@ const PRIVACY_CONTACT = "call or WhatsApp 0742107817";
 const SEEKER_CONSENT_VERSION = "seeker-2026-12-27";
 const LANDLORD_CONSENT_VERSION = "landlord-2026-12-27";
 
+// ─── PAYMENT ──────────────────────────────────────────────────────────────────
+
+// Pochi la Biashara number. Payments are checked by hand for now.
+const POCHI_NUMBER = "0742107817";
+const SEEKER_FEE = 500;
+
+// Opens WhatsApp with the house details filled in, so we know which house was paid for.
+const paymentWhatsAppLink = (house) => {
+  const text = `Hello VacantConnect, I have paid KES ${SEEKER_FEE} for the house in ${house.location}, ${house.area} (KES ${house.rent.toLocaleString()}/month, ref ${String(house.id).slice(0, 8)}). My M-Pesa message is: `;
+  return `https://wa.me/${POCHI_NUMBER.replace(/^0/, "254")}?text=${encodeURIComponent(text)}`;
+};
+
+const PochiPayment = ({ house }) => (
+  <div style={{ background: COLORS.orangePale, borderRadius: 12, padding: 16, marginBottom: 16, fontSize: 14, color: COLORS.dark, lineHeight: 1.5 }}>
+    <div style={{ fontWeight: 700, marginBottom: 8, color: COLORS.orange }}>Get the landlord's number: KES {SEEKER_FEE}</div>
+    <ol style={{ margin: "0 0 12px 0", paddingLeft: 20 }}>
+      <li>On M-Pesa, choose <strong>Lipa na M-Pesa</strong>, then <strong>Pochi la Biashara</strong>.</li>
+      <li>Enter the number <strong>{POCHI_NUMBER}</strong> and the amount <strong>KES {SEEKER_FEE}</strong>.</li>
+      <li>Send us your M-Pesa message on WhatsApp.</li>
+    </ol>
+    <a href={paymentWhatsAppLink(house)} target="_blank" rel="noopener noreferrer" style={{ display: "block", background: COLORS.green, color: COLORS.white, borderRadius: 10, padding: "12px 0", fontWeight: 700, textAlign: "center", textDecoration: "none", marginBottom: 12 }}>
+      I've paid, open WhatsApp
+    </a>
+    <div style={{ fontSize: 13 }}>We check your payment, then send you the landlord's number. If the house is already taken, or the landlord can't be reached within 24 hours, we refund your KES {SEEKER_FEE}.</div>
+  </div>
+);
+
 const PrivacyNotice = ({ summary, choice, sharing, keeping }) => (
   <div style={{ background: COLORS.greenPale, borderRadius: 10, padding: 14, marginBottom: 14, fontSize: 13, color: COLORS.dark, lineHeight: 1.5 }}>
     <div style={{ fontWeight: 800, color: COLORS.green, marginBottom: 6 }}>🔒 How we look after your details</div>
@@ -530,7 +557,7 @@ const FindPage = ({ initialFilters }) => {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <span style={{ color: COLORS.gray, fontSize: 14 }}>{loadState === "ready" ? `${filtered.length} houses found` : ""}</span>
         <button onClick={openRegister} style={{ background: COLORS.orange, color: COLORS.white, border: "none", borderRadius: 50, padding: "10px 22px", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>
-          + Register as Seeker
+          + Register
         </button>
       </div>
 
@@ -591,13 +618,10 @@ const FindPage = ({ initialFilters }) => {
               <div style={{ fontWeight: 800, fontSize: 18, color: COLORS.green }}>🏠 {contactModal.location}, {contactModal.area}</div>
               <div style={{ color: COLORS.gray, marginTop: 4 }}>KES {contactModal.rent.toLocaleString()}/month{bedroomsLabel(contactModal.bedrooms) && ` · ${bedroomsLabel(contactModal.bedrooms)}`}</div>
             </div>
-            <div style={{ background: COLORS.orangePale, borderRadius: 12, padding: 16, marginBottom: 16 }}>
-              <div style={{ fontWeight: 700, marginBottom: 8, color: COLORS.orange }}>Payments are not open yet</div>
-              <div style={{ fontSize: 14, color: COLORS.dark }}>Please don't send money to anyone for this house. Register as a seeker for free and we'll contact you.</div>
-            </div>
+            <PochiPayment house={contactModal} />
             <div style={{ display: "flex", gap: 10 }}>
               <button onClick={() => { setContactModal(null); openRegister(); }} style={{ flex: 1, background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 0", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>
-                Register as Seeker
+                Register
               </button>
               <button onClick={() => setContactModal(null)} style={{ flex: 1, background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: "12px 0", fontWeight: 700, cursor: "pointer" }}>
                 Cancel
@@ -608,7 +632,7 @@ const FindPage = ({ initialFilters }) => {
       </Modal>
 
       {/* Register Seeker Modal */}
-      <Modal open={registerModal} onClose={() => setRegisterModal(false)} title="Register as House Seeker">
+      <Modal open={registerModal} onClose={() => setRegisterModal(false)} title="Register">
         <p style={{ color: COLORS.gray, marginBottom: 16, fontSize: 14 }}>Tell us what you're looking for and we'll WhatsApp you when a matching house comes up. Registering is free.</p>
         <Input label="Full Name" value={seekerForm.name} onChange={v => setSeekerForm({ ...seekerForm, name: v })} required placeholder="e.g. John Kamau" />
         <Input label="Phone (WhatsApp)" value={seekerForm.contact} onChange={v => setSeekerForm({ ...seekerForm, contact: v })} required placeholder="e.g. 0712345678" />
@@ -706,10 +730,10 @@ const ListPage = ({ houses, setHouses }) => {
     <div style={{ maxWidth: 600, margin: "60px auto", padding: "0 24px", textAlign: "center" }}>
       <div style={{ fontSize: 80, marginBottom: 16 }}>🎉</div>
       <h2 style={{ fontSize: 28, fontWeight: 900, color: COLORS.green }}>House Listed Successfully!</h2>
-      <p style={{ color: COLORS.gray, marginBottom: 24 }}>Your house is now live. We'll notify you the moment we match a verified seeker. Listing is free.</p>
+      <p style={{ color: COLORS.gray, marginBottom: 24 }}>Your house is now live. We'll notify you the moment we find a match. Listing is free.</p>
       <div style={{ background: COLORS.greenPale, borderRadius: 16, padding: 20, marginBottom: 24, textAlign: "left" }}>
         <div style={{ fontWeight: 800, marginBottom: 12, color: COLORS.green }}>📋 Next Steps:</div>
-        {["We review your listing", "We match you with qualified seekers", "You confirm the viewing date", "Seeker moves in"].map((s, i) => (
+        {["We review your listing", "We match you with people looking for a house", "You confirm the viewing date", "Your tenant moves in"].map((s, i) => (
           <div key={i} style={{ display: "flex", gap: 10, marginBottom: 8, alignItems: "flex-start" }}>
             <div style={{ background: COLORS.green, color: COLORS.white, width: 20, height: 20, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, flexShrink: 0, marginTop: 2 }}>{i + 1}</div>
             <div style={{ fontSize: 14, color: COLORS.dark }}>{s}</div>
@@ -829,7 +853,7 @@ const ListPage = ({ houses, setHouses }) => {
 const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches }) => {
   const [activeTab, setActiveTab] = useState("overview");
   const [matchModal, setMatchModal] = useState(false);
-  const [matchForm, setMatchForm] = useState({ seekerId: "", houseId: "", seekerFee: 500, landlordFee: 300 });
+  const [matchForm, setMatchForm] = useState({ seekerId: "", houseId: "", seekerFee: 500, landlordFee: 0 });
   const [adminKey, setAdminKey] = useState("");
   const [unlocked, setUnlocked] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -879,7 +903,7 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
     setHouses(prev => prev.map(h => h.id === matchForm.houseId ? { ...h, status: "taken" } : h));
     setSeekers(prev => prev.map(s => s.id === matchForm.seekerId ? { ...s, status: "matched" } : s));
     setMatchModal(false);
-    setMatchForm({ seekerId: "", houseId: "", seekerFee: 500, landlordFee: 300 });
+    setMatchForm({ seekerId: "", houseId: "", seekerFee: 500, landlordFee: 0 });
   };
 
   const toggleVerify = (houseId) => setHouses(prev => prev.map(h => h.id === houseId ? { ...h, verified: !h.verified } : h));
@@ -1206,7 +1230,7 @@ export default function App() {
       {/* Footer */}
       <footer style={{ background: COLORS.dark, color: "#9CA3AF", padding: "24px", textAlign: "center", marginTop: 40, fontSize: 13 }}>
         <div style={{ color: COLORS.white, fontWeight: 800, fontSize: 16, marginBottom: 4 }}>🏡 VacantConnect Kenya</div>
-        <div>Connecting landlords and seekers across Kenya.</div>
+        <div>Connecting people and houses across Kenya.</div>
         <div style={{ marginTop: 8, color: "#6B7280" }}>© {new Date().getFullYear()} VacantConnect</div>
       </footer>
     </div>

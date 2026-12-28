@@ -22,7 +22,7 @@ async function openForm({ phone = '+254 712 000 000', tick = true, email, market
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: /^Find House$/ }));
   await screen.findByText('No houses listed yet');
-  fireEvent.click(screen.getByRole('button', { name: /Register as Seeker/ }));
+  fireEvent.click(screen.getByRole('button', { name: '+ Register' }));
   type(NAME, ' Test Person ');
   type('e.g. 0712345678', phone);
   fireEvent.change(screen.getAllByPlaceholderText('e.g. 20000')[1], { target: { value: '15000' } });

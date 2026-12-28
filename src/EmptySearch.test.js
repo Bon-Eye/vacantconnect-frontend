@@ -118,7 +118,7 @@ test('bedsitter search alert is saved as 0, not as "Any"', async () => {
 
 test('ordinary sign-up mentions no fee and no 24-hour promise', async () => {
   await search({});
-  click(/Register as Seeker/);
+  click('+ Register');
   type(screen.getByPlaceholderText('e.g. John Kamau'), 'Test Person');
   type(screen.getByPlaceholderText('e.g. 0712345678'), '0712000000');
   type(screen.getAllByPlaceholderText('e.g. 20000')[1], '15000');
