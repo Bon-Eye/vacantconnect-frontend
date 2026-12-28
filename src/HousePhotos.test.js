@@ -15,13 +15,19 @@ test('a house card scrolls through all its photos, and so do the details', async
   const onCard = screen.getByRole('group', { name: 'Photos of the house in Kasarani' });
   expect(within(onCard).getAllByRole('img').map(i => i.getAttribute('src'))).toEqual(PHOTOS.map(p => p.url));
   expect(within(onCard).getByText('Outside')).toBeInTheDocument();
-  // No arrow back from the first photo, or on from the last
-  expect(within(onCard).queryByRole('button', { name: 'Previous photo' })).toBeNull();
+  // Nothing sits on top of the photo to open it: people press the photo itself
+  expect(within(onCard).getByRole('button', { name: 'Open photos full screen' })).toHaveClass('vc-keyboard-only');
+  // The arrows go round without end: back from the first photo is the last one
+  fireEvent.click(within(onCard).getByRole('button', { name: 'Previous photo' }));
+  expect(within(onCard).getByText('Bathroom')).toBeInTheDocument();
+  fireEvent.click(within(onCard).getByRole('button', { name: 'Next photo' }));
+  expect(within(onCard).getByText('Outside')).toBeInTheDocument();
   fireEvent.click(within(onCard).getByRole('button', { name: 'Next photo' }));
   expect(within(onCard).getByText('Kitchen')).toBeInTheDocument();
   fireEvent.click(within(onCard).getByRole('button', { name: 'Next photo' }));
   expect(within(onCard).getByText('Bathroom')).toBeInTheDocument();
-  expect(within(onCard).queryByRole('button', { name: 'Next photo' })).toBeNull();
+  fireEvent.click(within(onCard).getByRole('button', { name: 'Next photo' }));
+  expect(within(onCard).getByText('Outside')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'View Full Details' }));
   expect(screen.getByRole('heading', { name: '2 Bedroom for rent in Kasarani, Nairobi' })).toBeInTheDocument();
   expect(screen.getAllByRole('group', { name: /Photos of the house/ })).toHaveLength(1);

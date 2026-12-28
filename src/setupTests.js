@@ -7,5 +7,6 @@ import '@testing-library/jest-dom';
 // The test page can't scroll. Start every test at the plain address.
 beforeEach(() => {
   window.scrollTo = () => {};
+  window.localStorage.clear();
   window.history.replaceState(null, '', '/');
 });

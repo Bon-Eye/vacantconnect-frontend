@@ -20,7 +20,10 @@ test('pressing a photo opens that photo full screen, then the others one by one'
   expect(viewer.getByText('Kitchen · 2 of 3')).toBeInTheDocument();
   press(viewer, 'Next photo');
   expect(viewer.getByRole('img')).toHaveAttribute('src', PHOTOS[2].url);
-  expect(viewer.queryByRole('button', { name: 'Next photo' })).toBeNull();
+  press(viewer, 'Next photo');
+  expect(viewer.getByText('Outside · 1 of 3')).toBeInTheDocument();
+  press(viewer, 'Previous photo');
+  expect(viewer.getByText('Bathroom · 3 of 3')).toBeInTheDocument();
   fireEvent.keyDown(window, { key: 'ArrowLeft' });
   expect(viewer.getByText('Kitchen · 2 of 3')).toBeInTheDocument();
 });

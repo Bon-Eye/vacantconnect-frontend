@@ -1,7 +1,7 @@
 /* eslint-disable */
 import { shrinkPhoto } from "./shrinkPhoto";
 import { PhotoViewer } from "./PhotoViewer";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, createContext, useContext } from "react";
 const API_URL = process.env.REACT_APP_API_URL || "https://vacantconnect-backend.onrender.com";
 const COLORS = {
   green: "#1B5E20",
@@ -112,38 +112,77 @@ const MAX_PHOTOS = 8;
 const photoArrow = (side) => ({ position: "absolute", top: "50%", [side]: 8, transform: "translateY(-50%)", width: 44, height: 44, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.45)", color: COLORS.white, fontSize: 24, lineHeight: 1, cursor: "pointer", padding: 0 });
 
 // Swipe sideways through the photos, or use the arrows. "cover" fills the box; "contain" shows the whole photo.
+// The photos go round without end: a copy of the last one sits before the first, and a copy of the first
+// after the last. Once a copy is on screen, the strip moves unseen to the real photo.
 const PhotoScroller = ({ photos, place, height, fit = "cover" }) => {
+  const count = photos.length;
+  const loops = count > 1;
+  const slides = loops ? [count - 1, ...photos.keys(), 0] : [0];
   const strip = useRef(null);
+  const slot = useRef(loops ? 1 : 0); // place in the strip, copies included
+  const settled = useRef(null);
   const [current, setCurrent] = useState(0);
   const [openAt, setOpenAt] = useState(null); // which photo is open full screen
   const openPhoto = (index) => {
     window.history.pushState(window.history.state, ""); // so the phone's Back button closes the photo
     setOpenAt(index);
   };
-  const go = (index) => {
+  const slideWidth = () => strip.current.scrollWidth / slides.length; // exact, so no sliver of the next photo shows
+  const moveTo = (nextSlot) => {
+    slot.current = nextSlot;
+    strip.current.scrollLeft = nextSlot * slideWidth();
+  };
+  const show = (index) => {
     setCurrent(index);
+    moveTo(loops ? index + 1 : 0);
+  };
+  const step = (by) => {
+    clearTimeout(settled.current);
+    if (slot.current + by < 0) moveTo(slot.current + count);
+    if (slot.current + by > count + 1) moveTo(slot.current - count);
+    slot.current += by;
+    setCurrent((slot.current - 1 + count) % count);
     const el = strip.current;
-    if (el.scrollTo) el.scrollTo({ left: index * el.clientWidth, behavior: "smooth" });
+    if (el.scrollTo) el.scrollTo({ left: slot.current * slideWidth(), behavior: "smooth" });
   };
-  const onScroll = (e) => {
-    // Only when a photo has settled, so the arrows don't flicker on the way
-    const position = e.currentTarget.scrollLeft / (e.currentTarget.clientWidth || 1);
-    if (Math.abs(position - Math.round(position)) < 0.05) setCurrent(Math.round(position));
+  const onScroll = () => {
+    // Only when a photo has settled, so nothing flickers on the way
+    clearTimeout(settled.current);
+    settled.current = setTimeout(() => {
+      const el = strip.current;
+      if (!el?.clientWidth) return;
+      const position = el.scrollLeft / slideWidth();
+      if (Math.abs(position - Math.round(position)) > 0.05) return; // a finger is still holding it
+      slot.current = Math.round(position);
+      if (!loops) return;
+      const index = (slot.current - 1 + count) % count;
+      setCurrent(index);
+      if (slot.current !== index + 1) moveTo(index + 1);
+    }, 100);
   };
+  // Start on the first real photo, and stay on the same photo when the box changes size or is shown again
+  useEffect(() => {
+    moveTo(slot.current);
+    const watcher = window.ResizeObserver && new ResizeObserver(() => { if (strip.current?.clientWidth) moveTo(slot.current); });
+    watcher?.observe(strip.current);
+    return () => { watcher?.disconnect(); clearTimeout(settled.current); };
+  }, []);
   return (
     <div role="group" aria-label={`Photos of the house in ${place}`} style={{ position: "relative", width: "100%", height, background: COLORS.dark, overflow: "hidden" }}>
-      <div ref={strip} onScroll={onScroll} className="vc-photos" style={{ display: "flex", height: "100%", overflowX: "auto", scrollSnapType: "x mandatory" }}>
-        {photos.map((photo, i) => (
-          <img key={photo.url} src={photo.url} alt={`${photo.room}, ${place}`} loading={i === 0 ? "eager" : "lazy"} onClick={() => openPhoto(i)} style={{ cursor: "zoom-in", flex: "0 0 100%", width: "100%", height: "100%", objectFit: fit, scrollSnapAlign: "start", scrollSnapStop: "always" }} />
-        ))}
+      <div ref={strip} onScroll={onScroll} tabIndex={-1} className="vc-photos" style={{ display: "flex", height: "100%", overflowX: "auto", scrollSnapType: "x mandatory", overscrollBehaviorX: "contain" }}>
+        {slides.map((index, i) => {
+          const copy = loops && (i === 0 || i === count + 1);
+          return <img key={i} src={photos[index].url} alt={copy ? "" : `${photos[index].room}, ${place}`} aria-hidden={copy || undefined} loading={index === 0 || index === current ? "eager" : "lazy"} onClick={() => openPhoto(index)} style={{ cursor: "zoom-in", flex: "0 0 100%", width: "100%", height: "100%", objectFit: fit, scrollSnapAlign: "start", scrollSnapStop: "always" }} />;
+        })}
       </div>
-      <button type="button" aria-label="Open photos full screen" onClick={() => openPhoto(current)} style={{ position: "absolute", top: 8, left: 8, width: 44, height: 44, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.45)", color: COLORS.white, fontSize: 20, lineHeight: 1, padding: 0, cursor: "pointer" }}>⛶</button>
-      {openAt !== null && <PhotoViewer photos={photos} place={place} startAt={openAt} onClose={(index) => { setOpenAt(null); go(index); }} />}
+      {/* Only seen by people who use a keyboard; everyone else presses the photo */}
+      <button type="button" aria-label="Open photos full screen" className="vc-keyboard-only" onClick={() => openPhoto(current)} style={{ position: "absolute", bottom: 40, left: 8, borderRadius: 10, border: "none", background: COLORS.white, color: COLORS.dark, fontWeight: 700, padding: "8px 12px" }}>Open photos</button>
+      {openAt !== null && <PhotoViewer photos={photos} place={place} startAt={openAt} onClose={(index) => { setOpenAt(null); show(index); }} />}
       <span style={{ position: "absolute", left: 10, bottom: 10, background: "rgba(0,0,0,0.6)", color: COLORS.white, borderRadius: 20, padding: "3px 10px", fontSize: 12, fontWeight: 700, pointerEvents: "none" }}>{photos[current].room}</span>
-      {photos.length > 1 && (
+      {loops && (
         <>
-          {current > 0 && <button type="button" aria-label="Previous photo" onClick={() => go(current - 1)} style={photoArrow("left")}>‹</button>}
-          {current < photos.length - 1 && <button type="button" aria-label="Next photo" onClick={() => go(current + 1)} style={photoArrow("right")}>›</button>}
+          <button type="button" aria-label="Previous photo" onClick={() => step(-1)} style={photoArrow("left")}>‹</button>
+          <button type="button" aria-label="Next photo" onClick={() => step(1)} style={photoArrow("right")}>›</button>
           <div aria-hidden="true" style={{ position: "absolute", right: 10, bottom: 16, display: "flex", gap: 5, pointerEvents: "none" }}>
             {photos.map((photo, i) => <span key={photo.url} style={{ width: 7, height: 7, borderRadius: "50%", background: i === current ? COLORS.white : "rgba(255,255,255,0.5)", boxShadow: "0 0 3px rgba(0,0,0,0.6)" }} />)}
           </div>
@@ -153,7 +192,73 @@ const PhotoScroller = ({ photos, place, height, fit = "cover" }) => {
   );
 };
 
-// ─── HOUSE CARD ───────────────────────────────────────────────────────────────
+// ─── FAVOURITES ───────────────────────────────────────────────────────────────
+
+// Saved houses are kept on the visitor's own phone or computer. Nothing is sent to the server.
+const FAVOURITES_KEY = "vc_favourites";
+const readFavourites = () => {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(FAVOURITES_KEY));
+    return Array.isArray(saved) ? saved : [];
+  } catch (e) { return []; }
+};
+// Remembers on this device that someone has registered, so the heart asks only once
+const REGISTERED_KEY = "vc_registered";
+const readRegistered = () => {
+  try { return !!window.localStorage.getItem(REGISTERED_KEY); } catch (e) { return false; }
+};
+const Favourites = createContext({ saved: [], save: () => {} });
+const FavouritesProvider = ({ onSignUp, children }) => {
+  const [registered, setRegistered] = useState(readRegistered);
+  const [waiting, setWaiting] = useState(null); // the house to save once they have registered
+  const [saved, setSaved] = useState(readFavourites);
+  const latest = useRef(saved); // so two quick presses both count
+  const save = (change) => {
+    latest.current = change(latest.current);
+    setSaved(latest.current);
+    try { window.localStorage.setItem(FAVOURITES_KEY, JSON.stringify(latest.current)); } catch (e) {} // storage blocked: kept until the page closes
+  };
+  const toggle = (id) => {
+    if (registered || latest.current.includes(id)) {
+      save(ids => (ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id]));
+      return;
+    }
+    setWaiting(id);
+    onSignUp();
+  };
+  const finishSignUp = () => {
+    setRegistered(true);
+    try { window.localStorage.setItem(REGISTERED_KEY, "yes"); } catch (e) {}
+    if (waiting) save(ids => [...ids, waiting]);
+    setWaiting(null);
+  };
+  return <Favourites.Provider value={{ saved, save, toggle, waiting, finishSignUp, cancelSignUp: () => setWaiting(null) }}>{children}</Favourites.Provider>;
+};
+const useFavourite = (id) => {
+  const { saved, toggle } = useContext(Favourites);
+  return [saved.includes(id), () => toggle(id)];
+};
+const HeartIcon = ({ filled, outline, size }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill={filled ? "#E11D48" : outline === "white" ? "rgba(0,0,0,0.25)" : "none"} stroke={outline} strokeWidth="2" strokeLinejoin="round" style={{ filter: outline === "white" ? "drop-shadow(0 1px 2px rgba(0,0,0,0.6))" : "none" }}>
+    <path d="M12 21C5 15.5 2 12 2 8a5 5 0 0 1 10-1.5A5 5 0 0 1 22 8c0 4-3 7.5-10 13z" />
+  </svg>
+);
+const CardHeart = ({ house }) => {
+  const [isSaved, toggle] = useFavourite(house.id);
+  return (
+    <button type="button" aria-label={`Save ${house.location} to favourites`} aria-pressed={isSaved} onClick={toggle} style={{ position: "absolute", top: 6, right: 6, width: 44, height: 44, background: "none", border: "none", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+      <HeartIcon filled={isSaved} outline="white" size={28} />
+    </button>
+  );
+};
+const SaveButton = ({ id, style }) => {
+  const [isSaved, toggle] = useFavourite(id);
+  return (
+    <button type="button" aria-pressed={isSaved} onClick={toggle} style={{ ...style, display: "flex", alignItems: "center", gap: 6 }}>
+      <HeartIcon filled={isSaved} outline={isSaved ? "#E11D48" : COLORS.green} size={18} />{isSaved ? "Saved" : "Save"}
+    </button>
+  );
+};
 
 const HouseCard = ({ house, onContact, compact }) => (
   <div style={{ background: COLORS.white, borderRadius: 16, overflow: "hidden", boxShadow: "0 2px 16px rgba(0,0,0,0.08)", border: `1px solid ${COLORS.grayLight}`, transition: "transform 0.2s, box-shadow 0.2s" }}
@@ -163,7 +268,7 @@ const HouseCard = ({ house, onContact, compact }) => (
     <div style={{ height: house.photos?.length ? 220 : compact ? 100 : 140, background: `linear-gradient(135deg, ${COLORS.greenLight}20, ${COLORS.orangeLight}20)`, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
       {house.photos?.length ? <PhotoScroller photos={house.photos} place={house.location} height="100%" /> : <div style={{ fontSize: 40 }}>🏠</div>}
       {house.verified && (
-        <div style={{ position: "absolute", top: 10, right: 10, background: COLORS.greenLight, color: COLORS.white, borderRadius: 20, padding: "3px 10px", fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", gap: 4 }}>
+        <div style={{ position: "absolute", top: 10, left: 10, background: COLORS.greenLight, color: COLORS.white, borderRadius: 20, padding: "3px 10px", fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", gap: 4 }}>
           <Icon name="shield" size={12} color="white" /> Verified
         </div>
       )}
@@ -172,6 +277,7 @@ const HouseCard = ({ house, onContact, compact }) => (
           <span style={{ color: COLORS.white, fontWeight: 800, fontSize: 18, letterSpacing: 2 }}>TAKEN</span>
         </div>
       )}
+      <CardHeart house={house} />
     </div>
     <div style={{ padding: "14px 16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
@@ -508,6 +614,11 @@ const FindPage = ({ initialFilters, startRegister, openHouse }) => {
   const [registerError, setRegisterError] = useState("");
   const [searchAlert, setSearchAlert] = useState(false); // true when the form was opened from an empty search
   const successRef = useRef(null);
+  const { saved, save, waiting, finishSignUp, cancelSignUp } = useContext(Favourites);
+  const waitingHouse = houses.find(h => h.id === waiting);
+  const [onlySaved, setOnlySaved] = useState(false);
+  const savedHouses = houses.filter(h => h.status === "available" && saved.includes(h.id));
+  const goneCount = saved.length - savedHouses.length;
 
   const areaText = filters.location.trim().toLowerCase();
   const hasFilters = !!(areaText || filters.maxBudget || filters.bedrooms);
@@ -523,6 +634,14 @@ const FindPage = ({ initialFilters, startRegister, openHouse }) => {
   const closeMatches = areaText && filtered.length === 0
     ? fitsAreaAndBedrooms.filter(overBudget).sort((a, b) => a.rent - b.rent).slice(0, 3)
     : [];
+
+  // A heart was pressed by someone who hasn't registered yet
+  useEffect(() => {
+    if (!waiting) return;
+    setSearchAlert(false);
+    setRegisterError("");
+    setRegisterModal(true);
+  }, [waiting]);
 
   const openRegister = () => {
     setSearchAlert(false);
@@ -591,9 +710,12 @@ const FindPage = ({ initialFilters, startRegister, openHouse }) => {
       }
       const body = await res.json().catch(() => null);
       if (!res.ok || !body || body.success !== true) throw new Error("Save failed");
-      setSuccessMsg(searchAlert
+      setSuccessMsg(waiting
+        ? `✅ ${name}, you're registered, and ${waitingHouse ? waitingHouse.location : "the house"} is in your favourites. We'll WhatsApp you when a matching house comes up.`
+        : searchAlert
         ? "Saved. We'll WhatsApp you when a matching house comes up."
         : `✅ ${name}, you're registered! We'll WhatsApp you when a matching house comes up.`);
+      finishSignUp();
       setRegisterModal(false);
       setSeekerForm({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "", email: "" });
       setAgreed(false);
@@ -629,8 +751,13 @@ const FindPage = ({ initialFilters, startRegister, openHouse }) => {
         </button>
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <span style={{ color: COLORS.gray, fontSize: 14 }}>{loadState === "ready" ? `${filtered.length} houses found` : ""}</span>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 16 }}>
+        <span style={{ color: COLORS.gray, fontSize: 14 }}>{loadState === "ready" && !onlySaved ? `${filtered.length} houses found` : ""}</span>
+        {loadState === "ready" && (
+          <button type="button" aria-pressed={onlySaved} onClick={() => setOnlySaved(!onlySaved)} style={{ marginLeft: "auto", background: onlySaved ? COLORS.green : COLORS.white, color: onlySaved ? COLORS.white : COLORS.green, border: `1.5px solid ${COLORS.green}`, borderRadius: 50, padding: "10px 16px", fontWeight: 700, cursor: "pointer", fontSize: 14, whiteSpace: "nowrap" }}>
+            Favourites ({savedHouses.length})
+          </button>
+        )}
         <button onClick={openRegister} style={{ background: COLORS.orange, color: COLORS.white, border: "none", borderRadius: 50, padding: "10px 22px", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>
           + Register
         </button>
@@ -654,10 +781,25 @@ const FindPage = ({ initialFilters, startRegister, openHouse }) => {
             </button>
           </div>
         )}
-        {loadState === "ready" && filtered.map(h => (
+        {loadState === "ready" && onlySaved && savedHouses.map(h => (
           <HouseCard key={h.id} house={h} onContact={openHouse} />
         ))}
-        {loadState === "ready" && filtered.length === 0 && (
+        {loadState === "ready" && onlySaved && savedHouses.length === 0 && (
+          <div style={{ gridColumn: "1/-1", textAlign: "center", padding: "40px 16px", color: COLORS.gray }}>
+            <div style={{ fontSize: 18, fontWeight: 700, color: COLORS.dark }}>No favourites yet</div>
+            <div style={{ marginTop: 8 }}>Press the heart on a house to save it here.</div>
+          </div>
+        )}
+        {loadState === "ready" && onlySaved && goneCount > 0 && (
+          <div style={{ gridColumn: "1/-1", textAlign: "center", color: COLORS.gray, fontSize: 14 }}>
+            <div style={{ marginBottom: 8 }}>{goneCount === 1 ? "1 saved house is" : `${goneCount} saved houses are`} no longer available.</div>
+            <button type="button" onClick={() => save(() => savedHouses.map(h => h.id))} style={{ background: COLORS.white, color: COLORS.green, border: `1.5px solid ${COLORS.green}`, borderRadius: 10, padding: "8px 16px", fontWeight: 700, cursor: "pointer" }}>Remove from favourites</button>
+          </div>
+        )}
+        {loadState === "ready" && !onlySaved && filtered.map(h => (
+          <HouseCard key={h.id} house={h} onContact={openHouse} />
+        ))}
+        {loadState === "ready" && !onlySaved && filtered.length === 0 && (
           <div style={{ gridColumn: "1/-1", textAlign: "center", padding: "40px 16px", color: COLORS.gray }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>🏡</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: COLORS.dark, overflowWrap: "anywhere" }}>{hasFilters ? emptySearchMessage(filters) : "No houses listed yet"}</div>
@@ -674,19 +816,20 @@ const FindPage = ({ initialFilters, startRegister, openHouse }) => {
             </div>
           </div>
         )}
-        {loadState === "ready" && closeMatches.length > 0 && (
+        {loadState === "ready" && !onlySaved && closeMatches.length > 0 && (
           <div style={{ gridColumn: "1/-1" }}>
             <h2 style={{ margin: "0 0 4px 0", fontSize: 20, fontWeight: 800, color: COLORS.dark }}>Close matches</h2>
             <div style={{ fontSize: 14, color: COLORS.gray }}>Same area, but above your budget.</div>
           </div>
         )}
-        {loadState === "ready" && closeMatches.map(h => (
+        {loadState === "ready" && !onlySaved && closeMatches.map(h => (
           <HouseCard key={h.id} house={h} onContact={openHouse} />
         ))}
       </div>
 
       {/* Register Seeker Modal */}
-      <Modal open={registerModal} onClose={() => setRegisterModal(false)} title="Register">
+      <Modal open={registerModal} onClose={() => { setRegisterModal(false); cancelSignUp(); }} title="Register">
+        {waiting && <p style={{ background: COLORS.greenPale, color: COLORS.green, borderRadius: 10, padding: 12, margin: "0 0 12px 0", fontWeight: 700, fontSize: 14 }}>Register first to save favourites. We'll add {waitingHouse ? waitingHouse.location : "this house"} as soon as you're done.</p>}
         <p style={{ color: COLORS.gray, marginBottom: 16, fontSize: 14 }}>Tell us what you're looking for and we'll WhatsApp you when a matching house comes up. Registering is free.</p>
         <Input label="Full Name" value={seekerForm.name} onChange={v => setSeekerForm({ ...seekerForm, name: v })} required placeholder="e.g. John Kamau" />
         <Input label="Phone (WhatsApp)" value={seekerForm.contact} onChange={v => setSeekerForm({ ...seekerForm, contact: v })} required placeholder="e.g. 0712345678" />
@@ -789,7 +932,12 @@ const HousePage = ({ id, known, openHouse, goBack, onRegister, onSeeAll }) => {
     <main aria-label="House details" style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 16 }}>
         <button onClick={goBack} style={plainButton}>← Back</button>
-        {house && <button onClick={share} style={plainButton}>Share</button>}
+        {house && (
+          <div style={{ display: "flex", gap: 8 }}>
+            <SaveButton id={house.id} style={plainButton} />
+            <button onClick={share} style={plainButton}>Share</button>
+          </div>
+        )}
       </div>
       {shareNote && <div role="status" style={{ textAlign: "right", fontSize: 13, color: COLORS.gray, marginBottom: 12, overflowWrap: "anywhere" }}>{shareNote}</div>}
 
@@ -1527,8 +1675,9 @@ export default function App() {
   };
 
   return (
+    <FavouritesProvider onSignUp={() => { if (page !== "find" || houseId) setPage("find"); }}>
     <div style={{ minHeight: "100vh", background: "#F9FAFB", fontFamily: "'Segoe UI', system-ui, sans-serif" }}>
-      <style>{`* { box-sizing: border-box; } button { transition: all 0.15s; } button:hover { opacity: 0.9; } .vc-photos { scrollbar-width: none; } .vc-photos::-webkit-scrollbar { display: none; } .vc-add-photo:focus-within { outline: 3px solid #F97316; } input, textarea, select { font-family: inherit; }
+      <style>{`* { box-sizing: border-box; } button { transition: all 0.15s; } button:hover { opacity: 0.9; } .vc-photos { scrollbar-width: none; } .vc-photos::-webkit-scrollbar { display: none; } .vc-keyboard-only { opacity: 0; pointer-events: none; } .vc-keyboard-only:focus-visible { opacity: 1; } .vc-add-photo:focus-within { outline: 3px solid #F97316; } input, textarea, select { font-family: inherit; }
         @media (max-width: 640px) {
           .vc-nav { padding: 0 10px !important; }
           .vc-nav-link { padding: 8px 6px !important; font-size: 13px !important; white-space: nowrap; }
@@ -1554,5 +1703,6 @@ export default function App() {
         <div style={{ marginTop: 8, color: "#6B7280" }}>© {new Date().getFullYear()} VacantConnect</div>
       </footer>
     </div>
+    </FavouritesProvider>
   );
 }

@@ -32,8 +32,8 @@ export const PhotoViewer = ({ photos, place, startAt, onClose }) => {
   const leaving = useRef(false);
 
   const go = (next) => {
-    if (next < 0 || next >= photos.length) return;
-    setIndex(next);
+    if (photos.length < 2) return;
+    setIndex((next + photos.length) % photos.length); // round without end
     setView(NORMAL);
   };
   const close = () => {
@@ -135,8 +135,8 @@ export const PhotoViewer = ({ photos, place, startAt, onClose }) => {
       </div>
       <div style={{ position: "absolute", top: 12, left: 12, background: "rgba(0,0,0,0.6)", borderRadius: 20, padding: "8px 14px", fontSize: 14, fontWeight: 700, pointerEvents: "none" }}>{photo.room} · {index + 1} of {photos.length}</div>
       <button ref={closeButton} type="button" aria-label="Close photos" onClick={close} style={{ ...roundButton, position: "absolute", top: 8, right: 12 }}>✕</button>
-      {index > 0 && <button type="button" aria-label="Previous photo" onClick={() => go(index - 1)} style={{ ...roundButton, position: "absolute", left: 12, top: "calc(50% - 24px)" }}>‹</button>}
-      {index < photos.length - 1 && <button type="button" aria-label="Next photo" onClick={() => go(index + 1)} style={{ ...roundButton, position: "absolute", right: 12, top: "calc(50% - 24px)" }}>›</button>}
+      {photos.length > 1 && <button type="button" aria-label="Previous photo" onClick={() => go(index - 1)} style={{ ...roundButton, position: "absolute", left: 12, top: "calc(50% - 24px)" }}>‹</button>}
+      {photos.length > 1 && <button type="button" aria-label="Next photo" onClick={() => go(index + 1)} style={{ ...roundButton, position: "absolute", right: 12, top: "calc(50% - 24px)" }}>›</button>}
       <div style={{ position: "absolute", bottom: 20, left: 0, right: 0, display: "flex", justifyContent: "center", gap: 16, pointerEvents: "none" }}>
         <button type="button" aria-label="Zoom out" disabled={view.scale <= 1} onClick={() => zoomBy(1 / 1.5)} style={{ ...roundButton, pointerEvents: "auto", opacity: view.scale <= 1 ? 0.4 : 1 }}>−</button>
         <button type="button" aria-label="Zoom in" disabled={view.scale >= MAX_ZOOM} onClick={() => zoomBy(1.5)} style={{ ...roundButton, pointerEvents: "auto", opacity: view.scale >= MAX_ZOOM ? 0.4 : 1 }}>+</button>
