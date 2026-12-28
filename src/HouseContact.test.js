@@ -7,7 +7,7 @@ test('house details show the Pochi payment steps and still offer free sign-up', 
   global.fetch = jest.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({ success: true, data: [house] }) }));
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: /^Find House$/ }));
-  fireEvent.click(await screen.findByRole('button', { name: 'View Contact Details' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'View Full Details' }));
   expect(screen.queryByText('Payments are not open yet')).toBeNull();
   expect(screen.getByText('0742107817')).toBeInTheDocument();
   expect(screen.getByText("Get the landlord's number: KES 500")).toBeInTheDocument();
@@ -15,8 +15,9 @@ test('house details show the Pochi payment steps and still offer free sign-up', 
   const link = new URL(screen.getByRole('link', { name: /I've paid/ }).href);
   expect(link.origin + link.pathname).toBe('https://wa.me/254742107817');
   expect(link.searchParams.get('text')).toContain('Kasarani, Nairobi');
+  expect(link.searchParams.get('text')).toContain('house no. 1');
   expect(document.body.textContent).not.toMatch(/seeker/i);
-  fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Register free' }));
   expect(screen.queryByRole('link', { name: /I've paid/ })).toBeNull();
   expect(screen.getByRole('heading', { name: 'Register' })).toBeInTheDocument();
   expect(screen.getByText('🔒 How we look after your details')).toBeInTheDocument();

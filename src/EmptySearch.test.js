@@ -81,15 +81,16 @@ test('search alert: the form is filled in, still needs consent, and saves', asyn
   type(screen.getByPlaceholderText('e.g. John Kamau'), 'Test Person');
   type(screen.getByPlaceholderText('e.g. 0712345678'), '0712000000');
   click(/Register — FREE/);
-  expect(screen.getByRole('alert')).toHaveTextContent(/tick the first box/);
+  expect(screen.getByRole('alert')).toHaveTextContent(/tick the first two boxes/);
   expect(seekerCalls()).toHaveLength(0);
 
   fireEvent.click(screen.getByRole('checkbox', { name: /I am 18 or older/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /landlords can change the rent/ }));
   click(/Register — FREE/);
   expect(await screen.findByRole('status')).toHaveTextContent(/^Saved\. We'll WhatsApp you when a matching house comes up\.$/);
   expect(JSON.parse(seekerCalls()[0][1].body)).toEqual({
     name: 'Test Person', contact: '0712000000', budget: 20000, location: 'Ruiru', bedrooms: 2, move_in_date: null,
-    email: null, marketing: false, consent: true, consent_version: 'seeker-2026-12-27',
+    email: null, marketing: false, consent: true, consent_version: 'seeker-2026-12-28',
   });
 });
 
@@ -111,6 +112,7 @@ test('bedsitter search alert is saved as 0, not as "Any"', async () => {
   type(screen.getByPlaceholderText('e.g. John Kamau'), 'Test Person');
   type(screen.getByPlaceholderText('e.g. 0712345678'), '0712000000');
   fireEvent.click(screen.getByRole('checkbox', { name: /I am 18 or older/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /landlords can change the rent/ }));
   click(/Register — FREE/);
   await screen.findByRole('status');
   expect(JSON.parse(seekerCalls()[0][1].body).bedrooms).toBe(0);
@@ -123,6 +125,7 @@ test('ordinary sign-up mentions no fee and no 24-hour promise', async () => {
   type(screen.getByPlaceholderText('e.g. 0712345678'), '0712000000');
   type(screen.getAllByPlaceholderText('e.g. 20000')[1], '15000');
   fireEvent.click(screen.getByRole('checkbox', { name: /I am 18 or older/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /landlords can change the rent/ }));
   click(/Register — FREE/);
   const status = await screen.findByRole('status');
   expect(status).toHaveTextContent(/you're registered/);

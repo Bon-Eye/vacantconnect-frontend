@@ -20,24 +20,31 @@ test('listing needs consent, saves it, says who pays and promises no review time
   type('e.g. 18000', '18000');
   click(/Next/);
   // Nothing is chosen for the landlord, so a bedsitter can't be saved as 1 bedroom by accident
-  expect(screen.getByRole('combobox')).toHaveValue('');
+  expect(screen.getAllByRole('combobox')[0]).toHaveValue('');
   expect(screen.queryByText(/1 Bedroom \/ Bedsitter/)).toBeNull();
   click(/Preview/);
   expect(screen.getByText('Not chosen')).toBeInTheDocument();
   click(/List My House/);
   expect(screen.getByRole('alert')).toHaveTextContent(/number of bedrooms/);
   click(/Edit/);
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: '0' } });
+  fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: '0' } });
   click(/Preview/);
   expect(screen.getByText('Bedsitter')).toBeInTheDocument();
   click(/List My House/);
-  expect(screen.getByRole('alert')).toHaveTextContent(/tick the box/);
+  expect(screen.getByRole('alert')).toHaveTextContent(/tick both boxes/);
   const saves = () => global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST');
   expect(saves()).toHaveLength(0);
   expect(document.body.textContent).toMatch(/not shown on the public listing/);
   expect(document.body.textContent).toMatch(/People pay VacantConnect KES 500 to get your name and number\. You pay nothing\./);
   expect(document.body.textContent).toMatch(/Your photos will be public/);
-  fireEvent.click(screen.getByRole('checkbox'));
+  const ageBox = screen.getByRole('checkbox', { name: /I am 18 or older/ });
+  expect(ageBox.closest('label')).not.toHaveTextContent(/Germany|USA/);
+  fireEvent.click(screen.getByRole('button', { name: 'Read more' }));
+  expect(screen.getByText(/^Your details are kept/)).toHaveTextContent(/Germany.*USA/);
+  fireEvent.click(ageBox);
+  click(/List My House/);
+  expect(screen.getByRole('alert')).toHaveTextContent(/tick both boxes/);
+  fireEvent.click(screen.getByRole('checkbox', { name: /I own this house or have permission to list it/ }));
   click(/List My House/);
   expect(screen.getByRole('alert')).toHaveTextContent(/at least one photo/);
   expect(saves()).toHaveLength(0);
@@ -51,7 +58,7 @@ test('listing needs consent, saves it, says who pays and promises no review time
   expect(await screen.findByText('Your house and photos are now public')).toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/24 ?-?h/i);
   expect(document.body.textContent).not.toMatch(/seeker/i);
-  expect(JSON.parse(saves()[0][1].body)).toMatchObject({ bedrooms: 0, consent: true, consent_version: 'landlord-2026-12-28' });
+  expect(JSON.parse(saves()[0][1].body)).toMatchObject({ bedrooms: 0, consent: true, consent_version: 'landlord-2026-12-28b' });
   // Outside comes first, so it is the picture on the house card
   expect(JSON.parse(saves()[0][1].body).photos).toEqual([{ room: 'Outside', data: 'outside1' }, { room: 'Kitchen', data: 'kitchen1' }]);
 });
@@ -78,4 +85,17 @@ test('a file that is not a photo is refused, and the good ones are kept', async 
   addPhotos('Kitchen', 'good', 'bad');
   expect(await screen.findAllByAltText('Kitchen')).toHaveLength(1);
   expect(screen.getByRole('alert')).toHaveTextContent(/couldn't open/);
+});
+
+test('the extra questions are optional, and answers are sent', async () => {
+  openPhotos();
+  const choose = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  ['Bathroom', 'Floor', 'Kitchen', 'Furnished'].forEach(label => expect(screen.getByLabelText(label)).toHaveValue(''));
+  choose('Bathroom', '1, own');
+  choose('Furnished', 'no');
+  choose('Deposit (KES)', '0');
+  fireEvent.click(screen.getByRole('button', { name: /Preview/ }));
+  expect(screen.getByText('1, own')).toBeInTheDocument();
+  expect(screen.getByText('No deposit')).toBeInTheDocument();
+  expect(screen.queryByText('Kitchen')).toBeNull();
 });

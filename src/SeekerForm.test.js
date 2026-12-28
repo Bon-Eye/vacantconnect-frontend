@@ -18,7 +18,7 @@ const type = (placeholder, value) =>
 const NAME = 'e.g. John Kamau';
 const registerButton = () => screen.getByRole('button', { name: /Register — FREE/ });
 
-async function openForm({ phone = '+254 712 000 000', tick = true, email, marketing } = {}) {
+async function openForm({ phone = '+254 712 000 000', tick = true, tickRent = tick, email, marketing } = {}) {
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: /^Find House$/ }));
   await screen.findByText('No houses listed yet');
@@ -28,6 +28,7 @@ async function openForm({ phone = '+254 712 000 000', tick = true, email, market
   fireEvent.change(screen.getAllByPlaceholderText('e.g. 20000')[1], { target: { value: '15000' } });
   if (email) type('e.g. john@example.com', email);
   if (tick) fireEvent.click(screen.getByRole('checkbox', { name: /I am 18 or older/ }));
+  if (tickRent) fireEvent.click(screen.getByRole('checkbox', { name: /landlords can change the rent/ }));
   if (marketing) fireEvent.click(screen.getByRole('checkbox', { name: /Optional/ }));
 }
 
@@ -45,7 +46,7 @@ test('saves the seeker, then shows success and closes the form', async () => {
   expect(seekerCalls()).toHaveLength(1);
   expect(JSON.parse(seekerCalls()[0][1].body)).toEqual({
     name: 'Test Person', contact: '0712000000', budget: 15000, location: null, bedrooms: null, move_in_date: null,
-    email: null, marketing: false, consent: true, consent_version: 'seeker-2026-12-27',
+    email: null, marketing: false, consent: true, consent_version: 'seeker-2026-12-28',
   });
 });
 
@@ -63,8 +64,9 @@ test.each([
 });
 
 test.each([
-  ['box not ticked', { tick: false }, /tick the first box/],
-  ['only the optional box ticked', { tick: false, marketing: true }, /tick the first box/],
+  ['box not ticked', { tick: false }, /tick the first two boxes/],
+  ['only the optional box ticked', { tick: false, marketing: true }, /tick the first two boxes/],
+  ['rent box not ticked', { tickRent: false }, /tick the first two boxes/],
   ['bad email', { email: 'nope' }, /check your email/],
   ['bad phone number', { phone: '12345' }, /Kenyan phone number/],
 ])('%s: sends nothing', async (_name, options, message) => {
@@ -80,4 +82,17 @@ test('email and the news tick are sent only when given', async () => {
   fireEvent.click(registerButton());
   await screen.findByText(/you're registered/);
   expect(JSON.parse(seekerCalls()[0][1].body)).toMatchObject({ email: 'test@example.com', marketing: true, consent: true });
+});
+
+test('where details are stored shows only after pressing Read more', async () => {
+  await openForm({ tick: false });
+  const box = screen.getByRole('checkbox', { name: /I am 18 or older/ });
+  expect(box.closest('label')).not.toHaveTextContent(/Germany|USA/);
+  const shown = () => screen.queryByText(/^Your details are kept/);
+  expect(shown()).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Read more' }));
+  expect(shown()).toHaveTextContent(/Germany.*USA.*rights could be harder to use/);
+  expect(box).not.toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Read less' }));
+  expect(shown()).toBeNull();
 });

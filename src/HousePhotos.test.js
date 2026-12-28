@@ -6,7 +6,7 @@ const openFind = async (row) => {
   global.fetch = jest.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({ success: true, data: [row] }) }));
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: /^Find House$/ }));
-  await screen.findByRole('button', { name: 'View Contact Details' });
+  await screen.findByRole('button', { name: 'View Full Details' });
 };
 const PHOTOS = ['Outside', 'Kitchen', 'Bathroom'].map((room, i) => ({ room, url: `https://photos.test/${i}.jpg` }));
 
@@ -22,8 +22,9 @@ test('a house card scrolls through all its photos, and so do the details', async
   fireEvent.click(within(onCard).getByRole('button', { name: 'Next photo' }));
   expect(within(onCard).getByText('Bathroom')).toBeInTheDocument();
   expect(within(onCard).queryByRole('button', { name: 'Next photo' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'View Contact Details' }));
-  expect(screen.getAllByRole('group', { name: /Photos of the house/ })).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: 'View Full Details' }));
+  expect(screen.getByRole('heading', { name: '2 Bedroom for rent in Kasarani, Nairobi' })).toBeInTheDocument();
+  expect(screen.getAllByRole('group', { name: /Photos of the house/ })).toHaveLength(1);
 });
 
 test('one photo has no arrows', async () => {

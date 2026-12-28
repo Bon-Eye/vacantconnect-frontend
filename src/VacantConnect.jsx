@@ -1,5 +1,6 @@
 /* eslint-disable */
 import { shrinkPhoto } from "./shrinkPhoto";
+import { PhotoViewer } from "./PhotoViewer";
 import { useState, useEffect, useRef } from "react";
 const API_URL = process.env.REACT_APP_API_URL || "https://vacantconnect-backend.onrender.com";
 const COLORS = {
@@ -114,6 +115,11 @@ const photoArrow = (side) => ({ position: "absolute", top: "50%", [side]: 8, tra
 const PhotoScroller = ({ photos, place, height, fit = "cover" }) => {
   const strip = useRef(null);
   const [current, setCurrent] = useState(0);
+  const [openAt, setOpenAt] = useState(null); // which photo is open full screen
+  const openPhoto = (index) => {
+    window.history.pushState(window.history.state, ""); // so the phone's Back button closes the photo
+    setOpenAt(index);
+  };
   const go = (index) => {
     setCurrent(index);
     const el = strip.current;
@@ -128,9 +134,11 @@ const PhotoScroller = ({ photos, place, height, fit = "cover" }) => {
     <div role="group" aria-label={`Photos of the house in ${place}`} style={{ position: "relative", width: "100%", height, background: COLORS.dark, overflow: "hidden" }}>
       <div ref={strip} onScroll={onScroll} className="vc-photos" style={{ display: "flex", height: "100%", overflowX: "auto", scrollSnapType: "x mandatory" }}>
         {photos.map((photo, i) => (
-          <img key={photo.url} src={photo.url} alt={`${photo.room}, ${place}`} loading={i === 0 ? "eager" : "lazy"} style={{ flex: "0 0 100%", width: "100%", height: "100%", objectFit: fit, scrollSnapAlign: "start", scrollSnapStop: "always" }} />
+          <img key={photo.url} src={photo.url} alt={`${photo.room}, ${place}`} loading={i === 0 ? "eager" : "lazy"} onClick={() => openPhoto(i)} style={{ cursor: "zoom-in", flex: "0 0 100%", width: "100%", height: "100%", objectFit: fit, scrollSnapAlign: "start", scrollSnapStop: "always" }} />
         ))}
       </div>
+      <button type="button" aria-label="Open photos full screen" onClick={() => openPhoto(current)} style={{ position: "absolute", top: 8, left: 8, width: 44, height: 44, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.45)", color: COLORS.white, fontSize: 20, lineHeight: 1, padding: 0, cursor: "pointer" }}>⛶</button>
+      {openAt !== null && <PhotoViewer photos={photos} place={place} startAt={openAt} onClose={(index) => { setOpenAt(null); go(index); }} />}
       <span style={{ position: "absolute", left: 10, bottom: 10, background: "rgba(0,0,0,0.6)", color: COLORS.white, borderRadius: 20, padding: "3px 10px", fontSize: 12, fontWeight: 700, pointerEvents: "none" }}>{photos[current].room}</span>
       {photos.length > 1 && (
         <>
@@ -172,7 +180,7 @@ const HouseCard = ({ house, onContact, compact }) => (
           <div style={{ fontSize: 13, color: COLORS.gray }}>{house.area}</div>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontWeight: 800, fontSize: 17, color: COLORS.orange, whiteSpace: "nowrap" }}>KES {house.rent.toLocaleString()}</div>
+          <div style={{ fontWeight: 800, fontSize: 17, color: COLORS.orange, whiteSpace: "nowrap" }} className="vc-rent">KES {house.rent.toLocaleString()}</div>
           <div style={{ fontSize: 11, color: COLORS.gray }}>/month</div>
         </div>
       </div>
@@ -184,7 +192,7 @@ const HouseCard = ({ house, onContact, compact }) => (
       {!compact && <p style={{ fontSize: 13, color: COLORS.gray, marginBottom: 12, lineHeight: 1.5 }}>{house.description}</p>}
       {onContact && house.status === "available" && (
         <button onClick={() => onContact(house)} style={{ width: "100%", background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "10px 0", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
-          View Contact Details
+          View Full Details
         </button>
       )}
     </div>
@@ -218,11 +226,11 @@ const Input = ({ label, value, onChange, type = "text", placeholder, required, o
       {label} {required && <span style={{ color: COLORS.orange }}>*</span>}
     </label>
     {options ? (
-      <select value={value} onChange={e => onChange(e.target.value)} style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.grayLight}`, fontSize: 14, color: COLORS.dark, background: COLORS.white, outline: "none" }}>
+      <select aria-label={label} value={value} onChange={e => onChange(e.target.value)} style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.grayLight}`, fontSize: 14, color: COLORS.dark, background: COLORS.white, outline: "none" }}>
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     ) : (
-      <input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.grayLight}`, fontSize: 14, color: COLORS.dark, outline: "none", boxSizing: "border-box" }} />
+      <input aria-label={label} type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.grayLight}`, fontSize: 14, color: COLORS.dark, outline: "none", boxSizing: "border-box" }} />
     )}
     {hint && <div style={{ fontSize: 12, color: COLORS.gray, marginTop: 4 }}>{hint}</div>}
   </div>
@@ -263,7 +271,7 @@ const Navbar = ({ page, setPage }) => {
 
 // ─── HOME PAGE ────────────────────────────────────────────────────────────────
 
-const HomePage = ({ setPage }) => {
+const HomePage = ({ setPage, openHouse }) => {
   const { houses, loadState } = useHouses();
   const [search, setSearch] = useState(EMPTY_FILTERS);
   const latest = loadState === "ready" ? houses.filter(h => h.status === "available").slice(0, 4) : [];
@@ -313,7 +321,7 @@ const HomePage = ({ setPage }) => {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 20 }}>
           {latest.map(h => (
-            <HouseCard key={h.id} house={h} onContact={() => setPage("find")} />
+            <HouseCard key={h.id} house={h} onContact={openHouse} />
           ))}
         </div>
       </div>}
@@ -359,6 +367,11 @@ const toCardHouse = (row) => ({
   status: row.status || "available",
   listedDate: row.created_at,
   photos: Array.isArray(row.photos) ? row.photos : [],
+  bathroom: row.bathroom || "",
+  floor: row.floor || "",
+  kitchen: row.kitchen || "",
+  furnished: typeof row.furnished === "boolean" ? row.furnished : null,
+  deposit: Number.isInteger(row.deposit) ? row.deposit : null,
 });
 
 // Loads real houses from the API. Used by the home page and the Find page.
@@ -408,8 +421,8 @@ const PRIVACY_CONTACT = "call or WhatsApp 0742107817";
 
 // The version of the wording people agree to, saved with each sign-up or listing as proof of consent.
 // Change the date whenever a notice or a tick box sentence below changes.
-const SEEKER_CONSENT_VERSION = "seeker-2026-12-27";
-const LANDLORD_CONSENT_VERSION = "landlord-2026-12-28";
+const SEEKER_CONSENT_VERSION = "seeker-2026-12-28";
+const LANDLORD_CONSENT_VERSION = "landlord-2026-12-28b";
 
 // ─── PAYMENT ──────────────────────────────────────────────────────────────────
 
@@ -417,9 +430,12 @@ const LANDLORD_CONSENT_VERSION = "landlord-2026-12-28";
 const POCHI_NUMBER = "0742107817";
 const SEEKER_FEE = 500;
 
+// Short number people can quote for a house
+const houseNumber = (id) => String(id).slice(0, 8).toUpperCase();
+
 // Opens WhatsApp with the house details filled in, so we know which house was paid for.
 const paymentWhatsAppLink = (house) => {
-  const text = `Hello VacantConnect, I have paid KES ${SEEKER_FEE} for the house in ${house.location}, ${house.area} (KES ${house.rent.toLocaleString()}/month, ref ${String(house.id).slice(0, 8)}). My M-Pesa message is: `;
+  const text = `Hello VacantConnect, I have paid KES ${SEEKER_FEE} for the house in ${house.location}, ${house.area} (KES ${house.rent.toLocaleString()}/month, house no. ${houseNumber(house.id)}). My M-Pesa message is: `;
   return `https://wa.me/${POCHI_NUMBER.replace(/^0/, "254")}?text=${encodeURIComponent(text)}`;
 };
 
@@ -458,21 +474,35 @@ const PrivacyNotice = ({ summary, choice, sharing, keeping }) => (
   </div>
 );
 
-const TickBox = ({ checked, onChange, children }) => (
-  <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, color: COLORS.dark, lineHeight: 1.5, marginBottom: 14, cursor: "pointer" }}>
-    <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ marginTop: 3, flexShrink: 0 }} />
-    <span>{children}</span>
-  </label>
-);
+const STORAGE_NOTE = "Your details are kept with established cloud providers, on password-protected servers in Germany (Supabase, our database) and the USA (Render, our server). Privacy laws there differ from Kenya's, so your rights could be harder to use there. The full privacy notice is just above these boxes.";
 
-const FindPage = ({ initialFilters }) => {
+// One short point per box. "more" holds the longer explanation, shown when Read more is pressed.
+const TickBox = ({ checked, onChange, children, more }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ marginBottom: 14, fontSize: 13, color: COLORS.dark, lineHeight: 1.5 }}>
+      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer" }}>
+        <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ marginTop: 1, width: 18, height: 18, flexShrink: 0 }} />
+        <span>{children}</span>
+      </label>
+      {more && (
+        <div style={{ marginLeft: 28 }}>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ background: "none", border: "none", padding: 0, color: COLORS.green, fontWeight: 700, fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>{open ? "Read less" : "Read more"}</button>
+          {open && <div style={{ background: COLORS.greenPale, borderRadius: 10, padding: 12, marginTop: 4 }}>{more}</div>}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const FindPage = ({ initialFilters, startRegister, openHouse }) => {
   const { houses, loadState, reload } = useHouses();
   const [filters, setFilters] = useState(initialFilters);
-  const [contactModal, setContactModal] = useState(null);
-  const [registerModal, setRegisterModal] = useState(false);
+  const [registerModal, setRegisterModal] = useState(startRegister);
   const [seekerForm, setSeekerForm] = useState({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "", email: "" });
   const [successMsg, setSuccessMsg] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [knowsChanges, setKnowsChanges] = useState(false);
   const [marketing, setMarketing] = useState(false); // optional news and offers
   const [registering, setRegistering] = useState(false);
   const [registerError, setRegisterError] = useState("");
@@ -532,8 +562,8 @@ const FindPage = ({ initialFilters }) => {
     if (!(budget > 0)) {
       setRegisterError("Please enter a budget above 0."); return;
     }
-    if (!agreed) {
-      setRegisterError("Please read the privacy notice and tick the first box to continue."); return;
+    if (!agreed || !knowsChanges) {
+      setRegisterError("Please read the privacy notice and tick the first two boxes to continue."); return;
     }
     setRegistering(true);
     setRegisterError("");
@@ -567,6 +597,7 @@ const FindPage = ({ initialFilters }) => {
       setRegisterModal(false);
       setSeekerForm({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "", email: "" });
       setAgreed(false);
+      setKnowsChanges(false);
       setMarketing(false);
     } catch (err) {
       setRegisterError("We couldn't save your details right now. Please check your connection and press Register again.");
@@ -624,7 +655,7 @@ const FindPage = ({ initialFilters }) => {
           </div>
         )}
         {loadState === "ready" && filtered.map(h => (
-          <HouseCard key={h.id} house={h} onContact={setContactModal} />
+          <HouseCard key={h.id} house={h} onContact={openHouse} />
         ))}
         {loadState === "ready" && filtered.length === 0 && (
           <div style={{ gridColumn: "1/-1", textAlign: "center", padding: "40px 16px", color: COLORS.gray }}>
@@ -650,35 +681,9 @@ const FindPage = ({ initialFilters }) => {
           </div>
         )}
         {loadState === "ready" && closeMatches.map(h => (
-          <HouseCard key={h.id} house={h} onContact={setContactModal} />
+          <HouseCard key={h.id} house={h} onContact={openHouse} />
         ))}
       </div>
-
-      {/* Contact Modal */}
-      <Modal open={!!contactModal} onClose={() => setContactModal(null)} title="House Contact Details">
-        {contactModal && (
-          <div>
-            {contactModal.photos.length > 0 && (
-              <div style={{ borderRadius: 12, overflow: "hidden", marginBottom: 16 }}>
-                <PhotoScroller photos={contactModal.photos} place={contactModal.location} height={300} fit="contain" />
-              </div>
-            )}
-            <div style={{ background: COLORS.greenPale, borderRadius: 12, padding: 16, marginBottom: 16 }}>
-              <div style={{ fontWeight: 800, fontSize: 18, color: COLORS.green }}>🏠 {contactModal.location}, {contactModal.area}</div>
-              <div style={{ color: COLORS.gray, marginTop: 4 }}>KES {contactModal.rent.toLocaleString()}/month{bedroomsLabel(contactModal.bedrooms) && ` · ${bedroomsLabel(contactModal.bedrooms)}`}</div>
-            </div>
-            <PochiPayment house={contactModal} />
-            <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => { setContactModal(null); openRegister(); }} style={{ flex: 1, background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 0", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>
-                Register
-              </button>
-              <button onClick={() => setContactModal(null)} style={{ flex: 1, background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: "12px 0", fontWeight: 700, cursor: "pointer" }}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
 
       {/* Register Seeker Modal */}
       <Modal open={registerModal} onClose={() => setRegisterModal(false)} title="Register">
@@ -696,8 +701,11 @@ const FindPage = ({ initialFilters }) => {
           sharing="only the VacantConnect team. We ask you before sharing your name or number with a landlord."
           keeping="we keep your details while you're looking for a home. If you choose to get news and offers, we keep them until you opt out. Ask us to delete them at any time."
         />
-        <TickBox checked={agreed} onChange={setAgreed}>
-          I am 18 or older. I agree to VacantConnect using my details to find me a home, and to storing them in Germany and the USA as described above. <span style={{ color: COLORS.orange }}>*</span>
+        <TickBox checked={agreed} onChange={setAgreed} more={STORAGE_NOTE}>
+          I am 18 or older, and I agree to VacantConnect using and storing my details to find me a home, as explained under Read more. <span style={{ color: COLORS.orange }}>*</span>
+        </TickBox>
+        <TickBox checked={knowsChanges} onChange={setKnowsChanges}>
+          I understand that landlords can change the rent, and a house can be taken at any time. <span style={{ color: COLORS.orange }}>*</span>
         </TickBox>
         <TickBox checked={marketing} onChange={setMarketing}>
           <strong>Optional:</strong> Yes, send me new houses, tips and offers by WhatsApp, SMS or email. I can stop at any time.
@@ -715,15 +723,166 @@ const FindPage = ({ initialFilters }) => {
   );
 };
 
+// ─── HOUSE PAGE ───────────────────────────────────────────────────────────────
+
+// Each house has its own address, ending in #house=<id>, so it can be shared.
+const houseAddress = (id) => `${window.location.pathname}${window.location.search}#house=${id}`;
+const houseInAddress = () => (window.location.hash.match(/^#house=([\w-]+)$/) || [])[1] || null;
+
+const houseTitle = (house) => {
+  const size = house.bedrooms === 0 ? "Bedsitter" : house.bedrooms ? `${house.bedrooms >= 4 ? "4+" : house.bedrooms} Bedroom` : "House";
+  const place = house.area && house.area.toLowerCase() !== house.location.toLowerCase() ? `${house.location}, ${house.area}` : house.location;
+  return `${size} for rent in ${place}`;
+};
+const depositLabel = (deposit) => deposit === 0 ? "No deposit" : `KES ${deposit.toLocaleString()}`;
+const availableLabel = (date) => {
+  const day = date ? new Date(`${date}T00:00`) : null;
+  return day && day > new Date() ? day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "Now";
+};
+
+// Only what the landlord answered. Older houses have fewer answers.
+const houseFacts = (house) => [
+  ["Bedrooms", house.bedrooms === 0 ? "Bedsitter" : house.bedrooms >= 4 ? "4 or more" : house.bedrooms],
+  ["Bathroom", house.bathroom],
+  ["Floor", house.floor],
+  ["Kitchen", house.kitchen],
+  ["Furnished", house.furnished === null ? "" : house.furnished ? "Yes" : "No"],
+  ["Deposit", house.deposit === null ? "" : depositLabel(house.deposit)],
+  ["Available from", availableLabel(house.available)],
+].filter(([, answer]) => answer);
+
+// Same area only: same number of bedrooms first, then the closest rent
+const similarHouses = (house, houses) => {
+  const same = (a, b) => !!a && a.toLowerCase() === b.toLowerCase();
+  return houses
+    .filter(h => h.id !== house.id && h.status === "available" && (same(h.area, house.area) || same(h.location, house.location)))
+    .sort((a, b) => (b.bedrooms === house.bedrooms) - (a.bedrooms === house.bedrooms) || Math.abs(a.rent - house.rent) - Math.abs(b.rent - house.rent))
+    .slice(0, 3);
+};
+
+const HousePage = ({ id, known, openHouse, goBack, onRegister, onSeeAll }) => {
+  const { houses, loadState, reload } = useHouses();
+  const [shareNote, setShareNote] = useState("");
+  const listed = houses.find(h => h.id === id);
+  // The card that was pressed is shown at once, while the latest list loads
+  const house = listed || (loadState !== "ready" && known?.id === id ? known : null);
+  const similar = house ? similarHouses(house, houses) : [];
+
+  useEffect(() => setShareNote(""), [id]);
+
+  const share = async () => {
+    const link = { title: `${houseTitle(house)}, KES ${house.rent.toLocaleString()} a month`, url: `${window.location.origin}${houseAddress(id)}` };
+    try {
+      if (navigator.share) { await navigator.share(link); return; }
+      await navigator.clipboard.writeText(link.url);
+      setShareNote("Link copied");
+    } catch (err) {
+      if (err.name !== "AbortError") setShareNote(`Copy this link: ${link.url}`); // AbortError: they closed the share menu
+    }
+  };
+
+  const heading = { margin: "0 0 12px 0", fontSize: 20, fontWeight: 800, color: COLORS.dark };
+  const panel = { background: COLORS.white, borderRadius: 16, padding: 20, marginBottom: 20, boxShadow: "0 2px 12px rgba(0,0,0,0.06)" };
+  const plainButton = { background: COLORS.white, color: COLORS.green, border: `1.5px solid ${COLORS.green}`, borderRadius: 10, padding: "10px 18px", fontWeight: 700, fontSize: 14, cursor: "pointer" };
+
+  return (
+    <main aria-label="House details" style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 16px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 16 }}>
+        <button onClick={goBack} style={plainButton}>← Back</button>
+        {house && <button onClick={share} style={plainButton}>Share</button>}
+      </div>
+      {shareNote && <div role="status" style={{ textAlign: "right", fontSize: 13, color: COLORS.gray, marginBottom: 12, overflowWrap: "anywhere" }}>{shareNote}</div>}
+
+      {!house && (
+        <div style={{ textAlign: "center", padding: "48px 16px", color: COLORS.gray }}>
+          <div style={{ fontSize: 18, fontWeight: 700, color: COLORS.dark, marginBottom: 16 }}>
+            {loadState === "loading" ? "Loading this house... this can take up to a minute" : loadState === "error" ? "We couldn't load this house right now" : "This house is no longer available"}
+          </div>
+          {loadState === "error" && <button onClick={reload} style={plainButton}>Try Again</button>}
+          {loadState === "ready" && <button onClick={onSeeAll} style={plainButton}>See other houses</button>}
+        </div>
+      )}
+
+      {house && (
+        <>
+          {house.photos.length > 0 && (
+            <div style={{ borderRadius: 16, overflow: "hidden", marginBottom: 20 }}>
+              <PhotoScroller key={house.id} photos={house.photos} place={house.location} height="min(460px, 60vh)" fit="contain" />
+            </div>
+          )}
+          <h1 style={{ margin: "0 0 6px 0", fontSize: 26, fontWeight: 900, color: COLORS.dark, overflowWrap: "anywhere" }}>{houseTitle(house)}</h1>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: "4px 16px", marginBottom: 20 }}>
+            <div style={{ fontSize: 22, fontWeight: 800, color: COLORS.orange }}>KES {house.rent.toLocaleString()} <span style={{ fontSize: 14, fontWeight: 500, color: COLORS.gray }}>/ month</span></div>
+            <div style={{ fontSize: 13, color: COLORS.gray }}>House no. {houseNumber(house.id)}</div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: "0 20px", alignItems: "start" }}>
+            <div>
+              <section style={panel}>
+                <h2 style={heading}>House overview</h2>
+                <dl style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 14, margin: 0 }}>
+                  {houseFacts(house).map(([name, answer]) => (
+                    <div key={name}>
+                      <dt style={{ fontSize: 13, color: COLORS.gray }}>{name}</dt>
+                      <dd style={{ margin: 0, fontWeight: 700, color: COLORS.dark }}>{answer}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+              {house.amenities.length > 0 && (
+                <section style={panel}>
+                  <h2 style={heading}>Features</h2>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{house.amenities.map(a => <Badge key={a} color="green">{a}</Badge>)}</div>
+                </section>
+              )}
+              {house.description && (
+                <section style={panel}>
+                  <h2 style={heading}>About this house</h2>
+                  <p style={{ margin: 0, color: COLORS.dark, lineHeight: 1.6, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{house.description}</p>
+                </section>
+              )}
+            </div>
+            <div>
+              <PochiPayment house={house} />
+              <div style={{ ...panel, fontSize: 14, color: COLORS.gray }}>
+                <div style={{ marginBottom: 12 }}>Not the right house? Register and we'll WhatsApp you when a better match comes up.</div>
+                <button onClick={onRegister} style={{ ...plainButton, width: "100%" }}>Register free</button>
+              </div>
+            </div>
+          </div>
+
+          {similar.length > 0 && (
+            <section style={{ marginTop: 12 }}>
+              <h2 style={heading}>Similar houses nearby</h2>
+              <div className="vc-similar" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 20 }}>
+                {similar.map(h => <HouseCard key={h.id} house={h} onContact={openHouse} />)}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </main>
+  );
+};
+
 // ─── LIST PAGE ────────────────────────────────────────────────────────────────
+
+// Same answers as the server's lists. An empty answer means "not stated".
+const answers = (list) => [{ value: "", label: "Not stated" }, ...list.map(a => ({ value: a, label: a }))];
+const BATHROOMS = answers(["1, own", "1, shared", "2", "3 or more"]);
+const FLOORS = answers(["Ground", "1st", "2nd", "3rd", "4th", "5th", "6th or higher"]);
+const KITCHENS = answers(["Open", "Closed", "None"]);
+const YES_NO = [{ value: "", label: "Not stated" }, { value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+const EMPTY_LISTING = { landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "", bathroom: "", floor: "", kitchen: "", furnished: "", deposit: "", amenities: [], available: "", description: "" };
 
 const ListPage = ({ houses, setHouses }) => {
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "", amenities: [], available: "", description: "" });
+  const [form, setForm] = useState(EMPTY_LISTING);
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [ownsHouse, setOwnsHouse] = useState(false);
   const [photos, setPhotos] = useState([]); // [{ id, room, url }], where url holds the shrunk picture itself
   const [photoError, setPhotoError] = useState("");
   const [addingPhotos, setAddingPhotos] = useState(false);
@@ -763,8 +922,8 @@ const ListPage = ({ houses, setHouses }) => {
     if (form.bedrooms === "") {
       setSaveError("Please press Edit and choose the number of bedrooms."); return;
     }
-    if (!agreed) {
-      setSaveError("Please read the privacy notice and tick the box to continue."); return;
+    if (!agreed || !ownsHouse) {
+      setSaveError("Please read the privacy notice and tick both boxes to continue."); return;
     }
     if (photos.length === 0) {
       setSaveError("Please press Edit and add at least one photo."); return;
@@ -782,6 +941,11 @@ const ListPage = ({ houses, setHouses }) => {
           area: form.area.trim() || "Nairobi",
           rent: parseInt(form.rent),
           bedrooms: parseInt(form.bedrooms),
+          bathroom: form.bathroom || null,
+          floor: form.floor || null,
+          kitchen: form.kitchen || null,
+          furnished: form.furnished ? form.furnished === "yes" : null,
+          deposit: form.deposit === "" ? null : parseInt(form.deposit),
           amenities: form.amenities,
           description: form.description.trim() || null,
           available_date: form.available || null,
@@ -816,7 +980,7 @@ const ListPage = ({ houses, setHouses }) => {
           </div>
         ))}
       </div>
-      <button onClick={() => { setSuccess(false); setSaveError(""); setAgreed(false); setPhotos([]); setPhotoError(""); setStep(1); setForm({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "", amenities: [], available: "", description: "" }); }} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 28px", fontWeight: 700, cursor: "pointer" }}>
+      <button onClick={() => { setSuccess(false); setSaveError(""); setAgreed(false); setOwnsHouse(false); setPhotos([]); setPhotoError(""); setStep(1); setForm(EMPTY_LISTING); }} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 28px", fontWeight: 700, cursor: "pointer" }}>
         List Another House
       </button>
     </div>
@@ -859,6 +1023,14 @@ const ListPage = ({ houses, setHouses }) => {
         {step === 2 && (
           <div>
             <Input label="Number of Bedrooms" value={form.bedrooms} onChange={v => setForm({ ...form, bedrooms: v })} required options={[{ value: "", label: "Choose one" }, { value: "0", label: "Bedsitter" }, { value: "1", label: "1 Bedroom" }, { value: "2", label: "2 Bedrooms" }, { value: "3", label: "3 Bedrooms" }, { value: "4", label: "4+ Bedrooms" }]} />
+            <div style={{ fontSize: 13, color: COLORS.gray, marginBottom: 10 }}>These are optional, but they help the right person choose your house.</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "0 14px" }}>
+              <Input label="Bathroom" value={form.bathroom} onChange={v => setForm({ ...form, bathroom: v })} options={BATHROOMS} />
+              <Input label="Floor" value={form.floor} onChange={v => setForm({ ...form, floor: v })} options={FLOORS} />
+              <Input label="Kitchen" value={form.kitchen} onChange={v => setForm({ ...form, kitchen: v })} options={KITCHENS} />
+              <Input label="Furnished" value={form.furnished} onChange={v => setForm({ ...form, furnished: v })} options={YES_NO} />
+            </div>
+            <Input label="Deposit (KES)" value={form.deposit} onChange={v => setForm({ ...form, deposit: v })} type="number" placeholder="e.g. 7500" hint="Enter 0 if you don't ask for a deposit." />
             <Input label="Available From" value={form.available} onChange={v => setForm({ ...form, available: v })} type="date" />
             <div style={{ marginBottom: 16 }}>
               <label style={{ display: "block", fontWeight: 700, fontSize: 13, color: COLORS.dark, marginBottom: 8 }}>Amenities</label>
@@ -920,6 +1092,8 @@ const ListPage = ({ houses, setHouses }) => {
               {[
                 ["Landlord", form.landlordName], ["Contact", form.contact], ["Location", form.location + (form.area ? `, ${form.area}` : "")],
                 ["Rent", `KES ${parseInt(form.rent || 0).toLocaleString()}/month`], ["Bedrooms", form.bedrooms === "0" ? "Bedsitter" : form.bedrooms || "Not chosen"],
+                ...[["Bathroom", form.bathroom], ["Floor", form.floor], ["Kitchen", form.kitchen], ["Furnished", form.furnished && (form.furnished === "yes" ? "Yes" : "No")],
+                  ["Deposit", form.deposit !== "" && depositLabel(parseInt(form.deposit))]].filter(([, answer]) => answer),
                 ["Available", form.available || "Immediately"], ["Amenities", form.amenities.join(", ") || "None specified"],
               ].map(([k, v]) => (
                 <div key={k} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: `1px solid ${COLORS.white}`, fontSize: 14 }}>
@@ -937,8 +1111,11 @@ const ListPage = ({ houses, setHouses }) => {
               sharing="the VacantConnect team, and people who pay for your number or whom we match with your house. The house details, photos and description are public, so please don't put your number in the description."
               keeping="we keep your details while your house is listed with us. Ask us to take the listing down or delete your details at any time."
             />
-            <TickBox checked={agreed} onChange={setAgreed}>
-              I am 18 or older. I agree to VacantConnect showing my house and its photos publicly, giving my name and number to people who pay KES 500 for them or whom it matches with the house, and storing my details in Germany and the USA as described above. <span style={{ color: COLORS.orange }}>*</span>
+            <TickBox checked={ownsHouse} onChange={setOwnsHouse}>
+              I own this house or have permission to list it, and the details and photos are true. <span style={{ color: COLORS.orange }}>*</span>
+            </TickBox>
+            <TickBox checked={agreed} onChange={setAgreed} more={STORAGE_NOTE}>
+              I am 18 or older. I agree to my house and photos being public, to my name and number going to people who pay KES 500 or are matched with my house, and to VacantConnect storing my details as explained under Read more. <span style={{ color: COLORS.orange }}>*</span>
             </TickBox>
             {saveError && (
               <div role="alert" style={{ background: "#FEE2E2", borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 13, color: COLORS.red }}>
@@ -1261,20 +1438,54 @@ const isAdminAddress = () => window.location.hash === "#admin";
 export default function App() {
   const [page, setPageName] = useState(() => (isAdminAddress() ? "admin" : "home"));
   const [findFilters, setFindFilters] = useState(EMPTY_FILTERS);
+  const [startRegister, setStartRegister] = useState(false);
+  const [visit, setVisit] = useState(0); // a new number opens the Find page afresh
+  const [houseId, setHouseId] = useState(houseInAddress);
+  const [pressedHouse, setPressedHouse] = useState(null);
+  const listScroll = useRef(0); // where the list was before a house was opened
+  const shownHouse = useRef(houseId);
   const [houses, setHouses] = useState(SAMPLE_HOUSES);
   const [seekers, setSeekers] = useState(SAMPLE_SEEKERS);
   const [matches, setMatches] = useState(SAMPLE_MATCHES);
 
   // Open a page. Filters are only passed by the home page search.
   const setPage = (next, filters = EMPTY_FILTERS) => {
-    if (isAdminAddress()) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (isAdminAddress() || houseInAddress()) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (houseId) listScroll.current = 0;
+    setHouseId(null);
+    setStartRegister(false);
     setFindFilters(filters);
     setPageName(next);
   };
 
+  // A house opens over the page behind it, so going back keeps the search and the place in the list
+  const openHouse = (house) => {
+    if (!houseId) listScroll.current = window.scrollY;
+    window.history.pushState({ fromSite: true }, "", houseAddress(house.id));
+    setPressedHouse(house);
+    setHouseId(house.id);
+  };
+  const leaveHouse = () => {
+    if (window.history.state?.fromSite) window.history.back();
+    else setPage("find"); // opened from a shared link, so there is nothing to go back to
+  };
+  const registerFromHouse = () => {
+    setPage("find");
+    setVisit(v => v + 1);
+    setStartRegister(true);
+  };
+  useEffect(() => {
+    if (shownHouse.current === houseId) return;
+    shownHouse.current = houseId;
+    window.scrollTo(0, houseId ? 0 : listScroll.current);
+  }, [houseId]);
+
   // Follow the address if #admin is added or removed while the site is open
   useEffect(() => {
-    const onHashChange = () => setPageName(p => (isAdminAddress() ? "admin" : p === "admin" ? "home" : p));
+    const onHashChange = () => {
+      setPageName(p => (isAdminAddress() ? "admin" : p === "admin" ? "home" : p));
+      setHouseId(houseInAddress());
+    };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
@@ -1307,8 +1518,8 @@ export default function App() {
 
   const renderPage = () => {
     switch (page) {
-      case "home": return <HomePage setPage={setPage} />;
-      case "find": return <FindPage initialFilters={findFilters} />;
+      case "home": return <HomePage setPage={setPage} openHouse={openHouse} />;
+      case "find": return <FindPage key={visit} initialFilters={findFilters} startRegister={startRegister} openHouse={openHouse} />;
       case "list": return <ListPage houses={houses} setHouses={setHouses} />;
       case "admin": return <AdminPage houses={houses} setHouses={setHouses} seekers={seekers} setSeekers={setSeekers} matches={matches} setMatches={setMatches} />;
       default: return null;
@@ -1334,7 +1545,8 @@ export default function App() {
           .vc-brand-name { font-size: 15px !important; }
         }`}</style>
       <Navbar page={page} setPage={setPage} />
-      {renderPage()}
+      <div style={{ display: houseId ? "none" : "block" }}>{renderPage()}</div>
+      {houseId && <HousePage id={houseId} known={pressedHouse} openHouse={openHouse} goBack={leaveHouse} onRegister={registerFromHouse} onSeeAll={() => setPage("find")} />}
       {/* Footer */}
       <footer style={{ background: COLORS.dark, color: "#9CA3AF", padding: "24px", textAlign: "center", marginTop: 40, fontSize: 13 }}>
         <div style={{ color: COLORS.white, fontWeight: 800, fontSize: 16, marginBottom: 4 }}>🏡 VacantConnect Kenya</div>
