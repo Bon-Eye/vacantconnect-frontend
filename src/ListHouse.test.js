@@ -13,7 +13,17 @@ test('listing needs consent, saves it, advertises no fee and promises no review 
   type('e.g. Kasarani, Mirema Drive', 'Kasarani');
   type('e.g. 18000', '18000');
   click(/Next/);
+  // Nothing is chosen for the landlord, so a bedsitter can't be saved as 1 bedroom by accident
+  expect(screen.getByRole('combobox')).toHaveValue('');
+  expect(screen.queryByText(/1 Bedroom \/ Bedsitter/)).toBeNull();
   click(/Preview/);
+  expect(screen.getByText('Not chosen')).toBeInTheDocument();
+  click(/List My House/);
+  expect(screen.getByRole('alert')).toHaveTextContent(/number of bedrooms/);
+  click(/Edit/);
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: '0' } });
+  click(/Preview/);
+  expect(screen.getByText('Bedsitter')).toBeInTheDocument();
   click(/List My House/);
   expect(screen.getByRole('alert')).toHaveTextContent(/tick the box/);
   const saves = () => global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST');
@@ -24,5 +34,5 @@ test('listing needs consent, saves it, advertises no fee and promises no review 
   click(/List My House/);
   expect(await screen.findByText('We review your listing')).toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/24 ?-?h/i);
-  expect(JSON.parse(saves()[0][1].body)).toMatchObject({ consent: true, consent_version: 'landlord-2026-12-27' });
+  expect(JSON.parse(saves()[0][1].body)).toMatchObject({ bedrooms: 0, consent: true, consent_version: 'landlord-2026-12-27' });
 });

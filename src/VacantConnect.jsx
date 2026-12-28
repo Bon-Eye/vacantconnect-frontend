@@ -98,6 +98,9 @@ const StatCard = ({ label, value, icon, color, sub }) => (
   </div>
 );
 
+// Bedrooms are saved as a number: 0 is a bedsitter, empty means not stated.
+const bedroomsLabel = (count) => count === 0 ? "Bedsitter" : count ? `${count} BR` : "";
+
 // ─── HOUSE CARD ───────────────────────────────────────────────────────────────
 
 const HouseCard = ({ house, onContact, compact }) => (
@@ -130,7 +133,7 @@ const HouseCard = ({ house, onContact, compact }) => (
         </div>
       </div>
       <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-        <Badge color="blue">{house.bedrooms} BR</Badge>
+        {bedroomsLabel(house.bedrooms) && <Badge color="blue">{bedroomsLabel(house.bedrooms)}</Badge>}
         {house.amenities.slice(0, 2).map(a => <Badge key={a} color="gray">{a}</Badge>)}
         {house.amenities.length > 2 && <Badge color="gray">+{house.amenities.length - 2}</Badge>}
       </div>
@@ -304,7 +307,7 @@ const toCardHouse = (row) => ({
   location: row.location || "",
   area: row.area || "",
   rent: Number(row.rent) || 0,
-  bedrooms: Number(row.bedrooms) || 0,
+  bedrooms: Number.isInteger(row.bedrooms) ? row.bedrooms : null,
   amenities: Array.isArray(row.amenities) ? row.amenities : [],
   description: row.description || "",
   available: row.available_date,
@@ -345,11 +348,11 @@ const useHouses = () => {
 };
 
 const EMPTY_FILTERS = { location: "", maxBudget: "", bedrooms: "" };
-const BEDROOM_FILTER_OPTIONS = [{ value: "", label: "Any" }, { value: "1", label: "1 Bedroom" }, { value: "2", label: "2 Bedrooms" }, { value: "3", label: "3 Bedrooms" }];
+const BEDROOM_FILTER_OPTIONS = [{ value: "", label: "Any" }, { value: "0", label: "Bedsitter" }, { value: "1", label: "1 Bedroom" }, { value: "2", label: "2 Bedrooms" }, { value: "3", label: "3 Bedrooms" }];
 
 // For example "No 2-bedroom in Ruiru under KES 20,000 yet." Empty filters are left out.
 const emptySearchMessage = ({ location, maxBudget, bedrooms }) => [
-  bedrooms ? `No ${bedrooms}-bedroom` : "No houses",
+  bedrooms === "0" ? "No bedsitters" : bedrooms ? `No ${bedrooms}-bedroom` : "No houses",
   location.trim() && `in ${location.trim()}`,
   maxBudget && `under KES ${parseInt(maxBudget).toLocaleString()}`,
   "yet.",
@@ -473,7 +476,7 @@ const FindPage = ({ initialFilters }) => {
           contact,
           budget,
           location: seekerForm.location.trim() || null,
-          bedrooms: parseInt(seekerForm.bedrooms) || null,
+          bedrooms: seekerForm.bedrooms === "" ? null : parseInt(seekerForm.bedrooms),
           move_in_date: seekerForm.moveIn || null,
           email: email || null,
           marketing,
@@ -586,7 +589,7 @@ const FindPage = ({ initialFilters }) => {
           <div>
             <div style={{ background: COLORS.greenPale, borderRadius: 12, padding: 16, marginBottom: 16 }}>
               <div style={{ fontWeight: 800, fontSize: 18, color: COLORS.green }}>🏠 {contactModal.location}, {contactModal.area}</div>
-              <div style={{ color: COLORS.gray, marginTop: 4 }}>KES {contactModal.rent.toLocaleString()}/month · {contactModal.bedrooms} Bedrooms</div>
+              <div style={{ color: COLORS.gray, marginTop: 4 }}>KES {contactModal.rent.toLocaleString()}/month{bedroomsLabel(contactModal.bedrooms) && ` · ${bedroomsLabel(contactModal.bedrooms)}`}</div>
             </div>
             <div style={{ background: COLORS.orangePale, borderRadius: 12, padding: 16, marginBottom: 16 }}>
               <div style={{ fontWeight: 700, marginBottom: 8, color: COLORS.orange }}>Payments are not open yet</div>
@@ -612,7 +615,7 @@ const FindPage = ({ initialFilters }) => {
         <Input label="Email (optional)" value={seekerForm.email} onChange={v => setSeekerForm({ ...seekerForm, email: v })} type="email" placeholder="e.g. john@example.com" hint="In case we can't reach you on WhatsApp." />
         <Input label="Max Budget (KES/month)" value={seekerForm.budget} onChange={v => setSeekerForm({ ...seekerForm, budget: v })} required type="number" placeholder="e.g. 20000" />
         <Input label="Preferred Location" value={seekerForm.location} onChange={v => setSeekerForm({ ...seekerForm, location: v })} placeholder="e.g. Kasarani, Rongai" />
-        <Input label="Bedrooms Needed" value={seekerForm.bedrooms} onChange={v => setSeekerForm({ ...seekerForm, bedrooms: v })} options={[{ value: "", label: "Any" }, { value: "1", label: "1 Bedroom" }, { value: "2", label: "2 Bedrooms" }, { value: "3", label: "3 Bedrooms" }]} />
+        <Input label="Bedrooms Needed" value={seekerForm.bedrooms} onChange={v => setSeekerForm({ ...seekerForm, bedrooms: v })} options={BEDROOM_FILTER_OPTIONS} />
         <Input label="Preferred Move-in Date" value={seekerForm.moveIn} onChange={v => setSeekerForm({ ...seekerForm, moveIn: v })} type="date" />
         <PrivacyNotice
           summary="We use your details to find you a home and to call, WhatsApp or email you about it. We never sell them."
@@ -643,7 +646,7 @@ const FindPage = ({ initialFilters }) => {
 
 const ListPage = ({ houses, setHouses }) => {
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "1", amenities: [], available: "", description: "" });
+  const [form, setForm] = useState({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "", amenities: [], available: "", description: "" });
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -661,6 +664,9 @@ const ListPage = ({ houses, setHouses }) => {
       alert("Please fill in all required fields."); return;
     }
     if (saving) return;
+    if (form.bedrooms === "") {
+      setSaveError("Please press Edit and choose the number of bedrooms."); return;
+    }
     if (!agreed) {
       setSaveError("Please read the privacy notice and tick the box to continue."); return;
     }
@@ -676,7 +682,7 @@ const ListPage = ({ houses, setHouses }) => {
           location: form.location.trim(),
           area: form.area.trim() || "Nairobi",
           rent: parseInt(form.rent),
-          bedrooms: parseInt(form.bedrooms) || 1,
+          bedrooms: parseInt(form.bedrooms),
           amenities: form.amenities,
           description: form.description.trim() || null,
           available_date: form.available || null,
@@ -686,7 +692,7 @@ const ListPage = ({ houses, setHouses }) => {
       });
       const body = await res.json().catch(() => null);
       if (!res.ok || !body || body.success !== true || !body.data) throw new Error("Save failed");
-      const newHouse = { ...form, id: body.data.id, rent: parseInt(form.rent), bedrooms: parseInt(form.bedrooms) || 1, verified: false, status: "available", listedDate: new Date().toISOString().split("T")[0], photo: null };
+      const newHouse = { ...form, id: body.data.id, rent: parseInt(form.rent), bedrooms: parseInt(form.bedrooms), verified: false, status: "available", listedDate: new Date().toISOString().split("T")[0], photo: null };
       setHouses(prev => [newHouse, ...prev]);
       setSuccess(true);
     } catch (err) {
@@ -710,7 +716,7 @@ const ListPage = ({ houses, setHouses }) => {
           </div>
         ))}
       </div>
-      <button onClick={() => { setSuccess(false); setSaveError(""); setAgreed(false); setStep(1); setForm({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "1", amenities: [], available: "", description: "" }); }} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 28px", fontWeight: 700, cursor: "pointer" }}>
+      <button onClick={() => { setSuccess(false); setSaveError(""); setAgreed(false); setStep(1); setForm({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "", amenities: [], available: "", description: "" }); }} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 28px", fontWeight: 700, cursor: "pointer" }}>
         List Another House
       </button>
     </div>
@@ -752,7 +758,7 @@ const ListPage = ({ houses, setHouses }) => {
 
         {step === 2 && (
           <div>
-            <Input label="Number of Bedrooms" value={form.bedrooms} onChange={v => setForm({ ...form, bedrooms: v })} options={[{ value: "1", label: "1 Bedroom / Bedsitter" }, { value: "2", label: "2 Bedrooms" }, { value: "3", label: "3 Bedrooms" }, { value: "4", label: "4+ Bedrooms" }]} />
+            <Input label="Number of Bedrooms" value={form.bedrooms} onChange={v => setForm({ ...form, bedrooms: v })} required options={[{ value: "", label: "Choose one" }, { value: "0", label: "Bedsitter" }, { value: "1", label: "1 Bedroom" }, { value: "2", label: "2 Bedrooms" }, { value: "3", label: "3 Bedrooms" }, { value: "4", label: "4+ Bedrooms" }]} />
             <Input label="Available From" value={form.available} onChange={v => setForm({ ...form, available: v })} type="date" />
             <div style={{ marginBottom: 16 }}>
               <label style={{ display: "block", fontWeight: 700, fontSize: 13, color: COLORS.dark, marginBottom: 8 }}>Amenities</label>
@@ -781,7 +787,7 @@ const ListPage = ({ houses, setHouses }) => {
             <div style={{ background: COLORS.grayLight, borderRadius: 12, padding: 16, marginBottom: 20 }}>
               {[
                 ["Landlord", form.landlordName], ["Contact", form.contact], ["Location", form.location + (form.area ? `, ${form.area}` : "")],
-                ["Rent", `KES ${parseInt(form.rent || 0).toLocaleString()}/month`], ["Bedrooms", form.bedrooms],
+                ["Rent", `KES ${parseInt(form.rent || 0).toLocaleString()}/month`], ["Bedrooms", form.bedrooms === "0" ? "Bedsitter" : form.bedrooms || "Not chosen"],
                 ["Available", form.available || "Immediately"], ["Amenities", form.amenities.join(", ") || "None specified"],
               ].map(([k, v]) => (
                 <div key={k} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: `1px solid ${COLORS.white}`, fontSize: 14 }}>
@@ -808,7 +814,7 @@ const ListPage = ({ houses, setHouses }) => {
               </div>
             )}
             <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => setStep(2)} disabled={saving} style={{ flex: 1, background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: 14, fontWeight: 700, cursor: saving ? "not-allowed" : "pointer" }}>← Edit</button>
+              <button onClick={() => { setSaveError(""); setStep(2); }} disabled={saving} style={{ flex: 1, background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: 14, fontWeight: 700, cursor: saving ? "not-allowed" : "pointer" }}>← Edit</button>
               <button onClick={handleSubmit} disabled={saving} style={{ flex: 2, background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, cursor: saving ? "wait" : "pointer", fontSize: 15, opacity: saving ? 0.7 : 1 }}>{saving ? "Saving... this can take up to a minute" : "🚀 List My House"}</button>
             </div>
           </div>
@@ -982,7 +988,7 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
                     <td style={{ padding: "12px 16px", fontWeight: 700, fontSize: 14 }}>{h.location}</td>
                     <td style={{ padding: "12px 16px", fontSize: 14, color: COLORS.gray }}>{h.landlordName}</td>
                     <td style={{ padding: "12px 16px", fontSize: 14, fontWeight: 700, color: COLORS.orange }}>KES {h.rent.toLocaleString()}</td>
-                    <td style={{ padding: "12px 16px", fontSize: 14 }}>{h.bedrooms} BR</td>
+                    <td style={{ padding: "12px 16px", fontSize: 14 }}>{bedroomsLabel(h.bedrooms)}</td>
                     <td style={{ padding: "12px 16px" }}><Badge color={h.status === "available" ? "green" : "gray"}>{h.status}</Badge></td>
                     <td style={{ padding: "12px 16px" }}>
                       <button onClick={() => toggleVerify(h.id)} style={{ background: h.verified ? COLORS.greenPale : COLORS.orangePale, color: h.verified ? COLORS.green : COLORS.orange, border: "none", borderRadius: 6, padding: "4px 10px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
@@ -1019,7 +1025,7 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
                   <td style={{ padding: "12px 16px", fontWeight: 700, fontSize: 14 }}>{s.name}</td>
                   <td style={{ padding: "12px 16px", fontSize: 14, fontWeight: 700, color: COLORS.green }}>KES {s.budget.toLocaleString()}</td>
                   <td style={{ padding: "12px 16px", fontSize: 14 }}>{s.location}</td>
-                  <td style={{ padding: "12px 16px", fontSize: 14 }}>{s.bedrooms} BR</td>
+                  <td style={{ padding: "12px 16px", fontSize: 14 }}>{bedroomsLabel(s.bedrooms)}</td>
                   <td style={{ padding: "12px 16px", fontSize: 14, color: COLORS.gray }}>{s.contact}</td>
                   <td style={{ padding: "12px 16px" }}><Badge color={s.status === "matched" ? "green" : "orange"}>{s.status}</Badge></td>
                   <td style={{ padding: "12px 16px", fontSize: 13, color: COLORS.gray }}>{s.registeredDate}</td>
@@ -1089,7 +1095,7 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
           <select value={matchForm.houseId} onChange={e => setMatchForm({ ...matchForm, houseId: e.target.value })} style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.grayLight}`, fontSize: 14, outline: "none" }}>
             <option value="">-- Choose a house --</option>
             {houses.filter(h => h.status === "available").map(h => (
-              <option key={h.id} value={h.id}>{h.location} — KES {h.rent.toLocaleString()} — {h.bedrooms}BR — {h.landlordName}</option>
+              <option key={h.id} value={h.id}>{h.location} — KES {h.rent.toLocaleString()} — {bedroomsLabel(h.bedrooms)} — {h.landlordName}</option>
             ))}
           </select>
         </div>

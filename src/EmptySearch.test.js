@@ -35,6 +35,7 @@ test.each([
   [{ budget: '5000' }, 'No houses under KES 5,000 yet.'],
   [{ bedrooms: '1' }, 'No 1-bedroom yet.'],
   [{ area: 'Thika', bedrooms: '3' }, 'No 3-bedroom in Thika yet.'],
+  [{ area: 'Thika', budget: '9000', bedrooms: '0' }, 'No bedsitters in Thika under KES 9,000 yet.'],
 ])('message for %j leaves out empty filters', async (filters, message) => {
   await search(filters);
   expect(screen.getByText(message)).toBeInTheDocument();
@@ -90,6 +91,29 @@ test('search alert: the form is filled in, still needs consent, and saves', asyn
     name: 'Test Person', contact: '0712000000', budget: 20000, location: 'Ruiru', bedrooms: 2, move_in_date: null,
     email: null, marketing: false, consent: true, consent_version: 'seeker-2026-12-27',
   });
+});
+
+test('bedsitter search: finds only bedsitters, not one-bedrooms or houses with no bedroom count', async () => {
+  await search({ bedrooms: '0' }, [house('1', 'Bedsitter Court', 8000, 0), house('2', 'Single Court', 9000, 1), house('3', 'Unknown Court', 7000, null)]);
+  expect(screen.getByText('1 houses found')).toBeInTheDocument();
+  expect(screen.getByText('Bedsitter Court')).toBeInTheDocument();
+  expect(screen.getByText('Bedsitter', { selector: 'span' })).toBeInTheDocument();
+  type(screen.getByRole('combobox'), '');
+  expect(screen.getByText('1 BR')).toBeInTheDocument();
+  expect(screen.getByText('Unknown Court')).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/\b(0|null|undefined) ?BR/);
+});
+
+test('bedsitter search alert is saved as 0, not as "Any"', async () => {
+  await search({ area: 'Thika', budget: '9000', bedrooms: '0' });
+  click('Tell me when one comes up');
+  expect(screen.getAllByRole('combobox')[1]).toHaveDisplayValue('Bedsitter');
+  type(screen.getByPlaceholderText('e.g. John Kamau'), 'Test Person');
+  type(screen.getByPlaceholderText('e.g. 0712345678'), '0712000000');
+  fireEvent.click(screen.getByRole('checkbox', { name: /I am 18 or older/ }));
+  click(/Register — FREE/);
+  await screen.findByRole('status');
+  expect(JSON.parse(seekerCalls()[0][1].body).bedrooms).toBe(0);
 });
 
 test('ordinary sign-up mentions no fee and no 24-hour promise', async () => {
