@@ -1,4 +1,5 @@
 /* eslint-disable */
+import { shrinkPhoto } from "./shrinkPhoto";
 import { useState, useEffect, useRef } from "react";
 const API_URL = process.env.REACT_APP_API_URL || "https://vacantconnect-backend.onrender.com";
 const COLORS = {
@@ -101,15 +102,58 @@ const StatCard = ({ label, value, icon, color, sub }) => (
 // Bedrooms are saved as a number: 0 is a bedsitter, empty means not stated.
 const bedroomsLabel = (count) => count === 0 ? "Bedsitter" : count ? `${count} BR` : "";
 
+// ─── HOUSE PHOTOS ─────────────────────────────────────────────────────────────
+
+// Same names as the server's PHOTO_ROOMS. Photos are shown in this order.
+const PHOTO_ROOMS = ["Outside", "Sitting room", "Bedroom", "Kitchen", "Bathroom", "Other"];
+const MAX_PHOTOS = 8;
+
+const photoArrow = (side) => ({ position: "absolute", top: "50%", [side]: 8, transform: "translateY(-50%)", width: 44, height: 44, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.45)", color: COLORS.white, fontSize: 24, lineHeight: 1, cursor: "pointer", padding: 0 });
+
+// Swipe sideways through the photos, or use the arrows. "cover" fills the box; "contain" shows the whole photo.
+const PhotoScroller = ({ photos, place, height, fit = "cover" }) => {
+  const strip = useRef(null);
+  const [current, setCurrent] = useState(0);
+  const go = (index) => {
+    setCurrent(index);
+    const el = strip.current;
+    if (el.scrollTo) el.scrollTo({ left: index * el.clientWidth, behavior: "smooth" });
+  };
+  const onScroll = (e) => {
+    // Only when a photo has settled, so the arrows don't flicker on the way
+    const position = e.currentTarget.scrollLeft / (e.currentTarget.clientWidth || 1);
+    if (Math.abs(position - Math.round(position)) < 0.05) setCurrent(Math.round(position));
+  };
+  return (
+    <div role="group" aria-label={`Photos of the house in ${place}`} style={{ position: "relative", width: "100%", height, background: COLORS.dark, overflow: "hidden" }}>
+      <div ref={strip} onScroll={onScroll} className="vc-photos" style={{ display: "flex", height: "100%", overflowX: "auto", scrollSnapType: "x mandatory" }}>
+        {photos.map((photo, i) => (
+          <img key={photo.url} src={photo.url} alt={`${photo.room}, ${place}`} loading={i === 0 ? "eager" : "lazy"} style={{ flex: "0 0 100%", width: "100%", height: "100%", objectFit: fit, scrollSnapAlign: "start", scrollSnapStop: "always" }} />
+        ))}
+      </div>
+      <span style={{ position: "absolute", left: 10, bottom: 10, background: "rgba(0,0,0,0.6)", color: COLORS.white, borderRadius: 20, padding: "3px 10px", fontSize: 12, fontWeight: 700, pointerEvents: "none" }}>{photos[current].room}</span>
+      {photos.length > 1 && (
+        <>
+          {current > 0 && <button type="button" aria-label="Previous photo" onClick={() => go(current - 1)} style={photoArrow("left")}>‹</button>}
+          {current < photos.length - 1 && <button type="button" aria-label="Next photo" onClick={() => go(current + 1)} style={photoArrow("right")}>›</button>}
+          <div aria-hidden="true" style={{ position: "absolute", right: 10, bottom: 16, display: "flex", gap: 5, pointerEvents: "none" }}>
+            {photos.map((photo, i) => <span key={photo.url} style={{ width: 7, height: 7, borderRadius: "50%", background: i === current ? COLORS.white : "rgba(255,255,255,0.5)", boxShadow: "0 0 3px rgba(0,0,0,0.6)" }} />)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
 // ─── HOUSE CARD ───────────────────────────────────────────────────────────────
 
 const HouseCard = ({ house, onContact, compact }) => (
   <div style={{ background: COLORS.white, borderRadius: 16, overflow: "hidden", boxShadow: "0 2px 16px rgba(0,0,0,0.08)", border: `1px solid ${COLORS.grayLight}`, transition: "transform 0.2s, box-shadow 0.2s" }}
     onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-3px)"; e.currentTarget.style.boxShadow = "0 8px 30px rgba(0,0,0,0.12)"; }}
     onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "0 2px 16px rgba(0,0,0,0.08)"; }}>
-    {/* Image placeholder */}
-    <div style={{ height: compact ? 100 : 140, background: `linear-gradient(135deg, ${COLORS.greenLight}20, ${COLORS.orangeLight}20)`, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
-      <div style={{ fontSize: 40 }}>🏠</div>
+    {/* Photos, or a house picture if there are none */}
+    <div style={{ height: house.photos?.length ? 220 : compact ? 100 : 140, background: `linear-gradient(135deg, ${COLORS.greenLight}20, ${COLORS.orangeLight}20)`, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+      {house.photos?.length ? <PhotoScroller photos={house.photos} place={house.location} height="100%" /> : <div style={{ fontSize: 40 }}>🏠</div>}
       {house.verified && (
         <div style={{ position: "absolute", top: 10, right: 10, background: COLORS.greenLight, color: COLORS.white, borderRadius: 20, padding: "3px 10px", fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", gap: 4 }}>
           <Icon name="shield" size={12} color="white" /> Verified
@@ -314,7 +358,7 @@ const toCardHouse = (row) => ({
   verified: !!row.verified,
   status: row.status || "available",
   listedDate: row.created_at,
-  photo: null,
+  photos: Array.isArray(row.photos) ? row.photos : [],
 });
 
 // Loads real houses from the API. Used by the home page and the Find page.
@@ -365,7 +409,7 @@ const PRIVACY_CONTACT = "call or WhatsApp 0742107817";
 // The version of the wording people agree to, saved with each sign-up or listing as proof of consent.
 // Change the date whenever a notice or a tick box sentence below changes.
 const SEEKER_CONSENT_VERSION = "seeker-2026-12-27";
-const LANDLORD_CONSENT_VERSION = "landlord-2026-12-27";
+const LANDLORD_CONSENT_VERSION = "landlord-2026-12-28";
 
 // ─── PAYMENT ──────────────────────────────────────────────────────────────────
 
@@ -390,7 +434,7 @@ const PochiPayment = ({ house }) => (
     <a href={paymentWhatsAppLink(house)} target="_blank" rel="noopener noreferrer" style={{ display: "block", background: COLORS.green, color: COLORS.white, borderRadius: 10, padding: "12px 0", fontWeight: 700, textAlign: "center", textDecoration: "none", marginBottom: 12 }}>
       I've paid, open WhatsApp
     </a>
-    <div style={{ fontSize: 13 }}>We check your payment, then send you the landlord's number. If the house is already taken, or the landlord can't be reached within 24 hours, we refund your KES {SEEKER_FEE}.</div>
+    <div style={{ fontSize: 13 }}>We check your payment, then send you the landlord's number. We refund your KES {SEEKER_FEE} if the house is already taken, or if the landlord doesn't answer two calls and a WhatsApp message within 24 hours of us sending you the number.</div>
   </div>
 );
 
@@ -614,6 +658,11 @@ const FindPage = ({ initialFilters }) => {
       <Modal open={!!contactModal} onClose={() => setContactModal(null)} title="House Contact Details">
         {contactModal && (
           <div>
+            {contactModal.photos.length > 0 && (
+              <div style={{ borderRadius: 12, overflow: "hidden", marginBottom: 16 }}>
+                <PhotoScroller photos={contactModal.photos} place={contactModal.location} height={300} fit="contain" />
+              </div>
+            )}
             <div style={{ background: COLORS.greenPale, borderRadius: 12, padding: 16, marginBottom: 16 }}>
               <div style={{ fontWeight: 800, fontSize: 18, color: COLORS.green }}>🏠 {contactModal.location}, {contactModal.area}</div>
               <div style={{ color: COLORS.gray, marginTop: 4 }}>KES {contactModal.rent.toLocaleString()}/month{bedroomsLabel(contactModal.bedrooms) && ` · ${bedroomsLabel(contactModal.bedrooms)}`}</div>
@@ -675,6 +724,29 @@ const ListPage = ({ houses, setHouses }) => {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [photos, setPhotos] = useState([]); // [{ id, room, url }], where url holds the shrunk picture itself
+  const [photoError, setPhotoError] = useState("");
+  const [addingPhotos, setAddingPhotos] = useState(false);
+  const photosInOrder = PHOTO_ROOMS.flatMap(room => photos.filter(p => p.room === room));
+
+  // Shrink one at a time, so a cheap phone doesn't run out of memory
+  const addPhotos = async (room, files) => {
+    setPhotoError("");
+    setAddingPhotos(true);
+    const space = MAX_PHOTOS - photos.length;
+    let failed = 0;
+    for (const file of files.slice(0, space)) {
+      try {
+        const url = await shrinkPhoto(file);
+        setPhotos(prev => [...prev, { id: `${Date.now()}-${Math.random()}`, room, url }]);
+      } catch (err) {
+        failed += 1;
+      }
+    }
+    if (failed) setPhotoError("We couldn't open one or more of those photos. Please try different ones.");
+    else if (files.length > space) setPhotoError(`You can add up to ${MAX_PHOTOS} photos. Remove one to add another.`);
+    setAddingPhotos(false);
+  };
 
   const amenityOptions = ["Water", "Electricity", "Parking", "Security", "Balcony", "WiFi", "Borehole", "Generator"];
 
@@ -694,6 +766,9 @@ const ListPage = ({ houses, setHouses }) => {
     if (!agreed) {
       setSaveError("Please read the privacy notice and tick the box to continue."); return;
     }
+    if (photos.length === 0) {
+      setSaveError("Please press Edit and add at least one photo."); return;
+    }
     setSaving(true);
     setSaveError("");
     try {
@@ -710,13 +785,14 @@ const ListPage = ({ houses, setHouses }) => {
           amenities: form.amenities,
           description: form.description.trim() || null,
           available_date: form.available || null,
+          photos: photosInOrder.map(p => ({ room: p.room, data: p.url.split(",")[1] })),
           consent: agreed,
           consent_version: LANDLORD_CONSENT_VERSION,
         }),
       });
       const body = await res.json().catch(() => null);
       if (!res.ok || !body || body.success !== true || !body.data) throw new Error("Save failed");
-      const newHouse = { ...form, id: body.data.id, rent: parseInt(form.rent), bedrooms: parseInt(form.bedrooms), verified: false, status: "available", listedDate: new Date().toISOString().split("T")[0], photo: null };
+      const newHouse = { ...form, id: body.data.id, rent: parseInt(form.rent), bedrooms: parseInt(form.bedrooms), verified: false, status: "available", listedDate: new Date().toISOString().split("T")[0] };
       setHouses(prev => [newHouse, ...prev]);
       setSuccess(true);
     } catch (err) {
@@ -733,14 +809,14 @@ const ListPage = ({ houses, setHouses }) => {
       <p style={{ color: COLORS.gray, marginBottom: 24 }}>Your house is now live. We'll notify you the moment we find a match. Listing is free.</p>
       <div style={{ background: COLORS.greenPale, borderRadius: 16, padding: 20, marginBottom: 24, textAlign: "left" }}>
         <div style={{ fontWeight: 800, marginBottom: 12, color: COLORS.green }}>📋 Next Steps:</div>
-        {["We review your listing", "We match you with people looking for a house", "You confirm the viewing date", "Your tenant moves in"].map((s, i) => (
+        {["Your house and photos are now public", "We match you with people looking for a house", "You confirm the viewing date", "Your tenant moves in"].map((s, i) => (
           <div key={i} style={{ display: "flex", gap: 10, marginBottom: 8, alignItems: "flex-start" }}>
             <div style={{ background: COLORS.green, color: COLORS.white, width: 20, height: 20, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, flexShrink: 0, marginTop: 2 }}>{i + 1}</div>
             <div style={{ fontSize: 14, color: COLORS.dark }}>{s}</div>
           </div>
         ))}
       </div>
-      <button onClick={() => { setSuccess(false); setSaveError(""); setAgreed(false); setStep(1); setForm({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "", amenities: [], available: "", description: "" }); }} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 28px", fontWeight: 700, cursor: "pointer" }}>
+      <button onClick={() => { setSuccess(false); setSaveError(""); setAgreed(false); setPhotos([]); setPhotoError(""); setStep(1); setForm({ landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "", amenities: [], available: "", description: "" }); }} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "12px 28px", fontWeight: 700, cursor: "pointer" }}>
         List Another House
       </button>
     </div>
@@ -798,6 +874,33 @@ const ListPage = ({ houses, setHouses }) => {
               <label style={{ display: "block", fontWeight: 700, fontSize: 13, color: COLORS.dark, marginBottom: 6 }}>Description</label>
               <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Describe your house — floor type, compound, nearby landmarks..." style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.grayLight}`, fontSize: 14, color: COLORS.dark, minHeight: 100, resize: "vertical", boxSizing: "border-box", outline: "none" }} />
             </div>
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontWeight: 700, fontSize: 13, color: COLORS.dark, marginBottom: 4 }}>Photos <span style={{ color: COLORS.orange }}>*</span></div>
+              <div style={{ fontSize: 13, color: COLORS.gray, marginBottom: 10, lineHeight: 1.5 }}>Add 1 to {MAX_PHOTOS} photos. Choose a room, then pick its photos. Only use photos you took or are allowed to share, and avoid faces, house numbers and documents.</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {PHOTO_ROOMS.map(room => (
+                  <label key={room} className="vc-add-photo" style={{ position: "relative", display: "inline-flex", alignItems: "center", minHeight: 44, padding: "6px 14px", borderRadius: 22, border: `2px dashed ${COLORS.green}`, color: COLORS.green, fontWeight: 600, fontSize: 13, cursor: "pointer", opacity: addingPhotos ? 0.6 : 1 }}>
+                    + {room}
+                    <input type="file" accept="image/*" multiple disabled={addingPhotos} aria-label={`Add photos: ${room}`}
+                      onChange={e => { const files = [...e.target.files]; e.target.value = ""; addPhotos(room, files); }}
+                      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }} />
+                  </label>
+                ))}
+              </div>
+              {addingPhotos && <div role="status" style={{ fontSize: 13, color: COLORS.gray, marginTop: 8 }}>Adding photos...</div>}
+              {photoError && <div role="alert" style={{ background: "#FEE2E2", borderRadius: 10, padding: 12, marginTop: 10, fontSize: 13, color: COLORS.red }}>{photoError}</div>}
+              {photos.length > 0 && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 10, marginTop: 12 }}>
+                  {photosInOrder.map(p => (
+                    <div key={p.id} style={{ position: "relative" }}>
+                      <img src={p.url} alt={p.room} style={{ width: "100%", height: 100, objectFit: "cover", borderRadius: 10, display: "block" }} />
+                      <div style={{ fontSize: 12, color: COLORS.gray, marginTop: 2 }}>{p.room}</div>
+                      <button type="button" aria-label={`Remove photo: ${p.room}`} onClick={() => { setPhotoError(""); setPhotos(prev => prev.filter(x => x.id !== p.id)); }} style={{ position: "absolute", top: 0, right: 0, width: 44, height: 44, border: "none", borderRadius: 10, background: "rgba(0,0,0,0.55)", color: COLORS.white, fontSize: 16, cursor: "pointer", padding: 0 }}>✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
             <div style={{ display: "flex", gap: 10 }}>
               <button onClick={() => setStep(1)} style={{ flex: 1, background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: 14, fontWeight: 700, cursor: "pointer" }}>← Back</button>
               <button onClick={() => setStep(3)} style={{ flex: 2, background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, cursor: "pointer" }}>Preview →</button>
@@ -808,6 +911,11 @@ const ListPage = ({ houses, setHouses }) => {
         {step === 3 && (
           <div>
             <h3 style={{ margin: "0 0 16px 0", color: COLORS.dark }}>Review Your Listing</h3>
+            {photos.length > 0 && (
+              <div style={{ borderRadius: 12, overflow: "hidden", marginBottom: 16 }}>
+                <PhotoScroller photos={photosInOrder} place={form.location} height={240} />
+              </div>
+            )}
             <div style={{ background: COLORS.grayLight, borderRadius: 12, padding: 16, marginBottom: 20 }}>
               {[
                 ["Landlord", form.landlordName], ["Contact", form.contact], ["Location", form.location + (form.area ? `, ${form.area}` : "")],
@@ -824,13 +932,13 @@ const ListPage = ({ houses, setHouses }) => {
               💡 <strong>Free listing.</strong> You pay nothing to list your house.
             </div>
             <PrivacyNotice
-              summary="We use your details to list your house and to contact you about it. Your name and number are not shown on the public listing. We give them to people we match with your house, so they can contact you. We never sell them."
+              summary="We use your details to list your house and to contact you about it. Your photos will be public. Your name and number are not shown on the public listing. People pay VacantConnect KES 500 to get your name and number. You pay nothing."
               choice="no law requires you to give us these details. Without your name, number, location and rent, we can't list your house."
-              sharing="the VacantConnect team, and people we match with your house. The house details and description are public, so please don't put your number in the description."
+              sharing="the VacantConnect team, and people who pay for your number or whom we match with your house. The house details, photos and description are public, so please don't put your number in the description."
               keeping="we keep your details while your house is listed with us. Ask us to take the listing down or delete your details at any time."
             />
             <TickBox checked={agreed} onChange={setAgreed}>
-              I am 18 or older. I agree to VacantConnect listing my house, giving my name and number to people it matches with the house, and storing my details in Germany and the USA as described above. <span style={{ color: COLORS.orange }}>*</span>
+              I am 18 or older. I agree to VacantConnect showing my house and its photos publicly, giving my name and number to people who pay KES 500 for them or whom it matches with the house, and storing my details in Germany and the USA as described above. <span style={{ color: COLORS.orange }}>*</span>
             </TickBox>
             {saveError && (
               <div role="alert" style={{ background: "#FEE2E2", borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 13, color: COLORS.red }}>
@@ -1209,7 +1317,7 @@ export default function App() {
 
   return (
     <div style={{ minHeight: "100vh", background: "#F9FAFB", fontFamily: "'Segoe UI', system-ui, sans-serif" }}>
-      <style>{`* { box-sizing: border-box; } button { transition: all 0.15s; } button:hover { opacity: 0.9; } input, textarea, select { font-family: inherit; }
+      <style>{`* { box-sizing: border-box; } button { transition: all 0.15s; } button:hover { opacity: 0.9; } .vc-photos { scrollbar-width: none; } .vc-photos::-webkit-scrollbar { display: none; } .vc-add-photo:focus-within { outline: 3px solid #F97316; } input, textarea, select { font-family: inherit; }
         @media (max-width: 640px) {
           .vc-nav { padding: 0 10px !important; }
           .vc-nav-link { padding: 8px 6px !important; font-size: 13px !important; white-space: nowrap; }

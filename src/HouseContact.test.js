@@ -11,6 +11,7 @@ test('house details show the Pochi payment steps and still offer free sign-up', 
   expect(screen.queryByText('Payments are not open yet')).toBeNull();
   expect(screen.getByText('0742107817')).toBeInTheDocument();
   expect(screen.getByText("Get the landlord's number: KES 500")).toBeInTheDocument();
+  expect(document.body.textContent).toMatch(/refund your KES 500 if the house is already taken, or if the landlord doesn't answer two calls and a WhatsApp message within 24 hours of us sending you the number/);
   const link = new URL(screen.getByRole('link', { name: /I've paid/ }).href);
   expect(link.origin + link.pathname).toBe('https://wa.me/254742107817');
   expect(link.searchParams.get('text')).toContain('Kasarani, Nairobi');
