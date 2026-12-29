@@ -1287,7 +1287,7 @@ const AdminHouses = ({ ask }) => {
     try {
       if (!await ask(`/api/houses/${house.id}`, options)) return;
     } catch (err) {
-      setError(`That did not work for ${house.location}. The list below shows how things are now.`);
+      setError(err.reason || `That did not work for ${house.location}. The list below shows how things are now.`);
     }
     await load();
     setBusyId(null);
@@ -1430,7 +1430,7 @@ const AdminPeople = ({ ask }) => {
     try {
       if (!await ask(`/api/seekers/${person.id}`, options)) return;
     } catch (err) {
-      setError(`That did not work for ${person.name}. The list below shows how things are now.`);
+      setError(err.reason || `That did not work for ${person.name}. The list below shows how things are now.`);
     }
     await load();
     setBusyId(null);
@@ -1508,6 +1508,183 @@ const AdminPeople = ({ ask }) => {
   );
 };
 
+const PAYMENT_STATUS = {
+  paid: { label: "Paid", color: "orange" },
+  number_sent: { label: "Number sent", color: "green" },
+  finished: { label: "Finished", color: "gray" },
+  refund_due: { label: "Refund needed", color: "orange" },
+  refunded: { label: "Refunded", color: "gray" },
+};
+const EMPTY_PAYMENT = { house_id: "", phone: "", amount: String(SEEKER_FEE), mpesa_ref: "" };
+const kes = (amount) => `KES ${amount.toLocaleString()}`;
+const shortTime = (date) => `${shortDate(date)}, ${new Date(date).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+
+// Opens WhatsApp with the landlord's number ready. Nothing is sent until the owner presses send there.
+const landlordWhatsAppLink = (payment, house) => {
+  const text = [
+    `Hello, this is VacantConnect. We have received your ${kes(payment.amount)} (M-Pesa code ${payment.mpesa_ref}). Thank you.`,
+    `The house: ${house.location}, ${kes(house.rent)} a month. ${window.location.origin}${houseAddress(house.id)}`,
+    `The landlord: ${house.landlordName}, ${house.contact}`,
+    `If the house is already taken, or the landlord doesn't answer two calls and a WhatsApp message within 24 hours from now, tell us and we'll refund your ${kes(payment.amount)}.`,
+  ].join("\n\n");
+  return `https://wa.me/${payment.phone.replace(/^0/, "254")}?text=${encodeURIComponent(text)}`;
+};
+
+// Payments the owner has checked by hand. Records only: nothing here takes or sends money.
+const AdminPayments = ({ ask }) => {
+  const [payments, setPayments] = useState([]);
+  const [houses, setHouses] = useState([]);
+  const [loadState, setLoadState] = useState("loading"); // "loading" | "ready" | "error"
+  const [form, setForm] = useState(null); // the new payment being typed
+  const [refundCodes, setRefundCodes] = useState({}); // payment id -> code being typed
+  const [busy, setBusy] = useState(false); // one change at a time
+  const [error, setError] = useState("");
+
+  const load = async () => {
+    try {
+      const replies = await Promise.all([ask("/api/admin/payments"), ask("/api/admin/houses")]);
+      if (!replies.every(Boolean)) return;
+      setPayments(replies[0].data);
+      setHouses(replies[1].data.map(row => ({ ...toCardHouse(row), landlordName: row.landlord_name, contact: row.contact })));
+      setLoadState("ready");
+    } catch (err) {
+      setLoadState("error");
+    }
+  };
+  useEffect(() => { load(); }, []);
+
+  // After every change the list is loaded again, so it always shows what the server really has
+  const change = async (path, method, data, failure) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    let worked = true;
+    try {
+      if (!await ask(path, { method, body: data && JSON.stringify(data) })) return;
+    } catch (err) {
+      worked = false;
+      setError(err.reason || failure);
+    }
+    await load();
+    setBusy(false);
+    return worked;
+  };
+  const step = (p, action, more) => change(`/api/admin/payments/${p.id}`, "PATCH", { action, ...more }, `That did not work for payment ${p.mpesa_ref}. The list below shows how things are now.`);
+  const save = async (e) => {
+    e.preventDefault();
+    if (await change("/api/admin/payments", "POST", form, "We couldn't save this payment. Check the list below before trying again.")) setForm(null);
+  };
+  const remove = (p) => {
+    if (window.confirm(`Remove payment ${p.mpesa_ref} from your list? Only do this if you typed it by mistake. It doesn't move any money.`)) {
+      change(`/api/admin/payments/${p.id}`, "DELETE", undefined, `That did not work for payment ${p.mpesa_ref}. The list below shows how things are now.`);
+    }
+  };
+
+  const button = (background, color) => ({ flex: "1 1 120px", boxSizing: "border-box", minHeight: 44, background, color, border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 700, fontSize: 14, fontFamily: "inherit", textAlign: "center", textDecoration: "none", cursor: "pointer", opacity: busy ? 0.6 : 1 });
+  const MAIN = [COLORS.green, COLORS.white], SOFT = [COLORS.greenPale, COLORS.green], WARN = [COLORS.orangePale, COLORS.orange], QUIET = [COLORS.grayLight, COLORS.gray];
+  const action = (label, colors, onClick) => <button disabled={busy} onClick={onClick} style={button(...colors)}>{label}</button>;
+  const total = (list) => list.reduce((sum, p) => sum + p.amount, 0);
+  const isClosed = (p) => p.status === "finished" || p.status === "refunded";
+  const owed = payments.filter(p => p.status === "refund_due");
+  const field = { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 10, border: `2px solid ${COLORS.grayLight}`, fontSize: 16, fontFamily: "inherit", background: COLORS.white };
+  const input = (label, key, more) => (
+    <label style={{ display: "block", marginBottom: 12, fontSize: 14, fontWeight: 700, color: COLORS.dark }}>
+      <span style={{ display: "block", marginBottom: 4 }}>{label}</span>
+      <input value={form[key]} onChange={e => setForm({ ...form, [key]: e.target.value })} autoComplete="off" style={field} {...more} />
+    </label>
+  );
+  const housesToChoose = [...houses].sort((a, b) => (b.status === "available") - (a.status === "available"));
+
+  const paymentCard = (p) => {
+    const house = houses.find(h => h.id === p.house_id);
+    const status = PAYMENT_STATUS[p.status] || { label: p.status, color: "gray" };
+    const deadline = p.number_sent_at && new Date(new Date(p.number_sent_at).getTime() + 24 * 60 * 60 * 1000);
+    const over = deadline && deadline <= Date.now();
+    return (
+      <article key={p.id} aria-label={`Payment ${p.mpesa_ref}`} style={{ background: COLORS.white, borderRadius: 16, padding: 16, boxShadow: "0 2px 12px rgba(0,0,0,0.06)", display: "flex", flexDirection: "column", gap: 10, fontSize: 14, color: COLORS.gray, overflowWrap: "anywhere" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 17, color: COLORS.dark }}>{kes(p.amount)}</div>
+            {p.phone ? <a href={`tel:${p.phone}`} style={{ color: COLORS.green, fontWeight: 700 }}>{p.phone}</a> : <div>Number deleted</div>}
+          </div>
+          <span style={{ whiteSpace: "nowrap" }}><Badge color={status.color}>{status.label}</Badge></span>
+        </div>
+        <div style={{ fontWeight: 700, color: COLORS.dark }}>{p.house_label}</div>
+        <div style={{ fontSize: 12 }}>{`M-Pesa code ${p.mpesa_ref}, added ${shortDate(p.created_at)}`}</div>
+        {p.refund_ref && <div style={{ fontSize: 12 }}>{`Refund code ${p.refund_ref}`}</div>}
+        {p.status === "number_sent" && deadline && <div style={{ fontWeight: 700, color: over ? COLORS.red : COLORS.dark }}>{over ? `The 24 hours ended ${shortTime(deadline)}. Did they reach the landlord?` : `The 24 hours end ${shortTime(deadline)}`}</div>}
+        {p.status === "paid" && !house && <div style={{ fontWeight: 700, color: COLORS.red }}>You deleted this house, so there is no landlord number to send. Refund this payment.</div>}
+        {p.status === "paid" && house && house.status !== "available" && <div style={{ fontWeight: 700, color: COLORS.red }}>This house is not on the site now. Check that it is still free before you send the number.</div>}
+        {p.status === "refund_due" && (
+          <label style={{ fontWeight: 700, color: COLORS.dark }}>
+            <span style={{ display: "block", marginBottom: 4 }}>Refund's M-Pesa code</span>
+            <input value={refundCodes[p.id] || ""} onChange={e => setRefundCodes({ ...refundCodes, [p.id]: e.target.value })} autoComplete="off" autoCapitalize="characters" style={field} />
+          </label>
+        )}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: "auto" }}>
+          {p.status === "paid" && house && <a href={landlordWhatsAppLink(p, house)} target="_blank" rel="noopener noreferrer" style={{ ...button(...MAIN), opacity: 1, flexBasis: "100%" }}>Send landlord's number</a>}
+          {p.status === "paid" && house && action("I sent the number", SOFT, () => step(p, "number_sent"))}
+          {p.status === "number_sent" && action("Finished", SOFT, () => step(p, "finished"))}
+          {(p.status === "paid" || p.status === "number_sent") && action("Refund needed", WARN, () => step(p, "refund_due"))}
+          {p.status === "refund_due" && action("I sent the refund", SOFT, () => step(p, "refunded", { refund_ref: refundCodes[p.id] || "" }))}
+          {(p.status === "finished" || p.status === "refund_due") && house && house.status === "available" && action("Mark house as taken", WARN, () => change(`/api/houses/${house.id}`, "PATCH", { status: "taken" }, `That did not work for ${house.location}. The list below shows how things are now.`))}
+          {p.status === "paid" ? action("Remove entry", QUIET, () => remove(p)) : p.phone && action("Undo", QUIET, () => step(p, "undo"))}
+        </div>
+      </article>
+    );
+  };
+  const group = (title, list) => list.length > 0 && (
+    <section aria-label={title} style={{ marginBottom: 28 }}>
+      <h2 style={{ fontSize: 18, fontWeight: 800, color: COLORS.dark, margin: "0 0 12px" }}>{title}</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap: 20 }}>{list.map(paymentCard)}</div>
+    </section>
+  );
+
+  return (
+    <main style={{ maxWidth: 1200, margin: "0 auto", padding: "24px 16px" }}>
+      <h1 style={{ margin: 0, fontSize: 28, fontWeight: 900, color: COLORS.dark }}>Payments</h1>
+      {loadState === "loading" && <p style={{ color: COLORS.gray }}>Loading payments...</p>}
+      {loadState === "error" && (
+        <div role="alert" style={{ margin: "16px 0" }}>
+          <p style={{ color: COLORS.red }}>We couldn't load the payments right now.</p>
+          <button onClick={() => { setLoadState("loading"); setError(""); load(); }} style={{ ...button(...MAIN), flex: "none" }}>Try Again</button>
+        </div>
+      )}
+      {loadState === "ready" && (
+        <>
+          <p style={{ margin: "4px 0", color: COLORS.gray, fontSize: 14 }}>{`Received ${kes(total(payments))}. Refunded ${kes(total(payments.filter(p => p.status === "refunded")))}.`}</p>
+          {owed.length > 0 && <p style={{ margin: "4px 0", color: COLORS.red, fontWeight: 700, fontSize: 14 }}>{`You still owe ${owed.length} ${owed.length === 1 ? "refund" : "refunds"}: ${kes(total(owed))}`}</p>}
+          <p style={{ margin: "4px 0 16px", color: COLORS.gray, fontSize: 14 }}>This page only keeps records. You send refunds yourself on M-Pesa.</p>
+          {error && <p role="alert" style={{ color: COLORS.red, fontSize: 14 }}>{error}</p>}
+          {form ? (
+            <form onSubmit={save} aria-label="Add payment" style={{ background: COLORS.white, borderRadius: 16, padding: 16, marginBottom: 28, maxWidth: 480, boxSizing: "border-box", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
+              <label style={{ display: "block", marginBottom: 12, fontSize: 14, fontWeight: 700, color: COLORS.dark }}>
+                <span style={{ display: "block", marginBottom: 4 }}>House</span>
+                <select value={form.house_id} onChange={e => setForm({ ...form, house_id: e.target.value })} style={field}>
+                  <option value="">Choose the house</option>
+                  {housesToChoose.map(h => <option key={h.id} value={h.id}>{`${h.location}, ${kes(h.rent)}, no. ${houseNumber(h.id)}${h.status === "available" ? "" : ` (${(HOUSE_STATUS[h.status]?.label || h.status).toLowerCase()})`}`}</option>)}
+                </select>
+              </label>
+              {input("Person's phone number", "phone", { type: "tel" })}
+              {input("Amount (KES)", "amount", { inputMode: "numeric" })}
+              {input("M-Pesa code", "mpesa_ref", { autoCapitalize: "characters" })}
+              <div style={{ display: "flex", gap: 10 }}>
+                <button type="submit" disabled={busy} style={button(...MAIN)}>Save payment</button>
+                <button type="button" disabled={busy} onClick={() => { setForm(null); setError(""); }} style={button(...QUIET)}>Cancel</button>
+              </div>
+            </form>
+          ) : (
+            <button onClick={() => { setForm(EMPTY_PAYMENT); setError(""); }} style={{ ...button(...MAIN), marginBottom: 28, minWidth: 160 }}>Add payment</button>
+          )}
+          {payments.length === 0 && <p style={{ color: COLORS.gray }}>No payments recorded yet.</p>}
+          {group("To do", payments.filter(p => !isClosed(p)))}
+          {group("Closed", payments.filter(isClosed))}
+        </>
+      )}
+    </main>
+  );
+};
+
 // The tabs. Holds the password and the idle lock for all of them.
 const AdminDashboard = ({ adminKey, onLock }) => {
   const [tab, setTab] = useState("Houses");
@@ -1539,18 +1716,23 @@ const AdminDashboard = ({ adminKey, onLock }) => {
     if (res.status === 401) { onLock("Please enter your password again."); return null; }
     if (res.status === 429) { onLock(TOO_MANY_GUESSES); return null; }
     const body = await res.json();
-    if (!res.ok || body?.success !== true) throw new Error("Request failed");
+    if (!res.ok || body?.success !== true) {
+      // 400 and 409 come with a reason written for the owner
+      throw Object.assign(new Error("Request failed"), { reason: [400, 409].includes(res.status) ? body?.error : "" });
+    }
     return body;
   };
 
   return (
     <>
       <nav aria-label="Admin" style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0", display: "flex", gap: 10, boxSizing: "border-box" }}>
-        {["Houses", "People"].map(name => (
+        {["Houses", "People", "Payments"].map(name => (
           <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)} style={{ flex: "0 1 140px", minHeight: 44, border: "none", borderRadius: 10, fontWeight: 800, fontSize: 15, cursor: "pointer", background: tab === name ? COLORS.green : COLORS.greenPale, color: tab === name ? COLORS.white : COLORS.green }}>{name}</button>
         ))}
       </nav>
-      {tab === "Houses" ? <AdminHouses ask={ask} /> : <AdminPeople ask={ask} />}
+      {tab === "Houses" && <AdminHouses ask={ask} />}
+      {tab === "People" && <AdminPeople ask={ask} />}
+      {tab === "Payments" && <AdminPayments ask={ask} />}
     </>
   );
 };
