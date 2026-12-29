@@ -19,23 +19,6 @@ const COLORS = {
   blue: "#1565C0",
 };
 
-const SAMPLE_HOUSES = [
-  { id: "h1", landlordName: "James Mwangi", location: "Kasarani", area: "Nairobi", rent: 18000, bedrooms: 2, amenities: ["Water", "Parking", "Security"], available: "2024-12-01", contact: "0712345678", verified: true, description: "Modern 2BR near Kasarani stadium. Tiled floors, spacious rooms.", status: "available", listedDate: "2024-11-20", photo: null },
-  { id: "h2", landlordName: "Grace Wanjiku", location: "Rongai", area: "Nairobi", rent: 12000, bedrooms: 1, amenities: ["Water", "Security"], available: "2024-12-05", contact: "0723456789", verified: true, description: "Cozy bedsitter in Rongai, close to matatu stage.", status: "available", listedDate: "2024-11-18", photo: null },
-  { id: "h3", landlordName: "Peter Kamau", location: "Ruiru", area: "Kiambu", rent: 22000, bedrooms: 3, amenities: ["Water", "Parking", "Security", "Balcony"], available: "2024-12-10", contact: "0734567890", verified: false, description: "Spacious 3BR in Ruiru town. Gated community, borehole water.", status: "available", listedDate: "2024-11-15", photo: null },
-  { id: "h4", landlordName: "Mary Achieng", location: "Kitengela", area: "Kajiado", rent: 9000, bedrooms: 1, amenities: ["Water"], available: "2024-12-03", contact: "0745678901", verified: true, description: "Affordable bedsitter in Kitengela, own compound.", status: "taken", listedDate: "2024-11-10", photo: null },
-];
-
-const SAMPLE_SEEKERS = [
-  { id: "s1", name: "Brian Otieno", budget: 20000, location: "Kasarani", bedrooms: 2, moveIn: "2024-12-01", contact: "0756789012", status: "searching", registeredDate: "2024-11-22" },
-  { id: "s2", name: "Faith Njeri", budget: 15000, location: "Rongai", bedrooms: 1, moveIn: "2024-12-05", contact: "0767890123", status: "matched", registeredDate: "2024-11-20" },
-  { id: "s3", name: "David Kipchoge", budget: 25000, location: "Ruiru", bedrooms: 3, moveIn: "2024-12-10", contact: "0778901234", status: "searching", registeredDate: "2024-11-19" },
-];
-
-const SAMPLE_MATCHES = [
-  { id: "m1", seekerId: "s2", houseId: "h2", date: "2024-11-21", seekerFee: 500, landlordFee: 300, status: "confirmed" },
-];
-
 // ─── ICONS ───────────────────────────────────────────────────────────────────
 
 const Icon = ({ name, size = 20, color = "currentColor" }) => {
@@ -84,21 +67,6 @@ const Badge = ({ children, color = "green" }) => {
     </span>
   );
 };
-
-// ─── STAT CARD ────────────────────────────────────────────────────────────────
-
-const StatCard = ({ label, value, icon, color, sub }) => (
-  <div style={{ background: COLORS.white, borderRadius: 16, padding: "20px 24px", boxShadow: "0 2px 12px rgba(0,0,0,0.07)", borderLeft: `5px solid ${color}`, display: "flex", alignItems: "center", gap: 16 }}>
-    <div style={{ background: color + "15", borderRadius: 12, padding: 12 }}>
-      <Icon name={icon} size={24} color={color} />
-    </div>
-    <div>
-      <div style={{ fontSize: 28, fontWeight: 800, color: COLORS.dark, lineHeight: 1 }}>{value}</div>
-      <div style={{ fontSize: 13, color: COLORS.gray, marginTop: 4 }}>{label}</div>
-      {sub && <div style={{ fontSize: 12, color, marginTop: 2, fontWeight: 600 }}>{sub}</div>}
-    </div>
-  </div>
-);
 
 // Bedrooms are saved as a number: 0 is a bedsitter, empty means not stated.
 const bedroomsLabel = (count) => count === 0 ? "Bedsitter" : count ? `${count} BR` : "";
@@ -1023,7 +991,7 @@ const KITCHENS = answers(["Open", "Closed", "None"]);
 const YES_NO = [{ value: "", label: "Not stated" }, { value: "yes", label: "Yes" }, { value: "no", label: "No" }];
 const EMPTY_LISTING = { landlordName: "", contact: "", location: "", area: "", rent: "", bedrooms: "", bathroom: "", floor: "", kitchen: "", furnished: "", deposit: "", amenities: [], available: "", description: "" };
 
-const ListPage = ({ houses, setHouses }) => {
+const ListPage = () => {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState(EMPTY_LISTING);
   const [success, setSuccess] = useState(false);
@@ -1104,8 +1072,6 @@ const ListPage = ({ houses, setHouses }) => {
       });
       const body = await res.json().catch(() => null);
       if (!res.ok || !body || body.success !== true || !body.data) throw new Error("Save failed");
-      const newHouse = { ...form, id: body.data.id, rent: parseInt(form.rent), bedrooms: parseInt(form.bedrooms), verified: false, status: "available", listedDate: new Date().toISOString().split("T")[0] };
-      setHouses(prev => [newHouse, ...prev]);
       setSuccess(true);
     } catch (err) {
       setSaveError("We couldn't save your house right now. Please check your connection and press List My House again.");
@@ -1283,18 +1249,156 @@ const ListPage = ({ houses, setHouses }) => {
 
 // ─── ADMIN DASHBOARD ──────────────────────────────────────────────────────────
 
-const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches }) => {
-  const [activeTab, setActiveTab] = useState("overview");
-  const [matchModal, setMatchModal] = useState(false);
-  const [matchForm, setMatchForm] = useState({ seekerId: "", houseId: "", seekerFee: 500, landlordFee: 0 });
+const IDLE_LOCK_MS = 15 * 60 * 1000;
+const TOO_MANY_GUESSES = "Too many wrong passwords. Try again in 15 minutes.";
+const adminFetch = (path, adminKey, options = {}) =>
+  fetch(`${API_URL.replace(/\/+$/, "")}${path}`, { ...options, headers: { "content-type": "application/json", "x-admin-key": adminKey } });
+
+const HOUSE_STATUS = {
+  available: { label: "On the site", color: "green" },
+  suspended: { label: "Hidden", color: "gray" },
+  taken: { label: "Taken", color: "orange" },
+};
+
+// Every house, hidden ones too. Only shown once the server has accepted the password.
+const AdminHouses = ({ adminKey, onLock }) => {
+  const [houses, setHouses] = useState([]);
+  const [loadState, setLoadState] = useState("loading"); // "loading" | "ready" | "error"
+  const [busyId, setBusyId] = useState(null); // one change at a time
+  const [error, setError] = useState("");
+
+  // Lock after 15 minutes without use. The time is checked before a touch counts as use,
+  // because timers stop while a phone sleeps.
+  useEffect(() => {
+    let lastUse = Date.now();
+    const lockIfIdle = () => {
+      const idle = Date.now() - lastUse >= IDLE_LOCK_MS;
+      if (idle) onLock("Locked after 15 minutes without use.");
+      return idle;
+    };
+    const onUse = () => { if (!lockIfIdle()) lastUse = Date.now(); };
+    const uses = ["pointerdown", "keydown", "scroll"];
+    const timer = setInterval(lockIfIdle, 10 * 1000);
+    uses.forEach(use => window.addEventListener(use, onUse));
+    document.addEventListener("visibilitychange", lockIfIdle);
+    return () => {
+      clearInterval(timer);
+      uses.forEach(use => window.removeEventListener(use, onUse));
+      document.removeEventListener("visibilitychange", lockIfIdle);
+    };
+  }, []);
+
+  // Returns the server's data, or null if it no longer accepts the password
+  const ask = async (path, options) => {
+    const res = await adminFetch(path, adminKey, options);
+    if (res.status === 401) { onLock("Please enter your password again."); return null; }
+    if (res.status === 429) { onLock(TOO_MANY_GUESSES); return null; }
+    const body = await res.json();
+    if (!res.ok || body?.success !== true) throw new Error("Request failed");
+    return body;
+  };
+
+  const load = async () => {
+    try {
+      const body = await ask("/api/admin/houses");
+      if (!body) return;
+      setHouses(body.data.map(row => ({ ...toCardHouse(row), landlordName: row.landlord_name, contact: row.contact })));
+      setLoadState("ready");
+    } catch (err) {
+      setLoadState("error");
+    }
+  };
+  useEffect(() => { load(); }, []);
+
+  // After every change the list is loaded again, so it always shows what the server really has
+  const change = async (house, options) => {
+    if (busyId) return;
+    setBusyId(house.id);
+    setError("");
+    try {
+      if (!await ask(`/api/houses/${house.id}`, options)) return;
+    } catch (err) {
+      setError(`That did not work for ${house.location}. The list below shows how things are now.`);
+    }
+    await load();
+    setBusyId(null);
+  };
+  const setStatus = (house, status) => change(house, { method: "PATCH", body: JSON.stringify({ status }) });
+  const remove = (house) => {
+    if (busyId) return;
+    if (window.confirm(`Delete this house and its photos for good? This can't be undone.\n\n${house.location}, KES ${house.rent.toLocaleString()}, house number ${houseNumber(house.id)}`)) change(house, { method: "DELETE" });
+  };
+
+  const button = (background, color) => ({ flex: 1, background, color, border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 700, fontSize: 14, cursor: "pointer", opacity: busyId ? 0.6 : 1 });
+  const onSite = houses.filter(h => h.status === "available").length;
+  const hidden = houses.filter(h => h.status === "suspended").length;
+  const taken = houses.length - onSite - hidden;
+
+  return (
+    <main style={{ maxWidth: 1200, margin: "0 auto", padding: "24px 16px" }}>
+      <h1 style={{ margin: 0, fontSize: 28, fontWeight: 900, color: COLORS.dark }}>Your houses</h1>
+      {loadState === "loading" && <p style={{ color: COLORS.gray }}>Loading houses...</p>}
+      {loadState === "error" && (
+        <div role="alert" style={{ margin: "16px 0" }}>
+          <p style={{ color: COLORS.red }}>We couldn't load the houses right now.</p>
+          <button onClick={() => { setLoadState("loading"); setError(""); load(); }} style={{ ...button(COLORS.green, COLORS.white), flex: "none" }}>Try Again</button>
+        </div>
+      )}
+      {loadState === "ready" && (
+        <>
+          <p style={{ margin: "4px 0 20px", color: COLORS.gray, fontSize: 14 }}>{`${houses.length} ${houses.length === 1 ? "house" : "houses"}: ${onSite} on the site, ${hidden} hidden${taken ? `, ${taken} taken` : ""}`}</p>
+          {error && <p role="alert" style={{ color: COLORS.red, fontSize: 14 }}>{error}</p>}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap: 20 }}>
+            {houses.map(h => {
+              const status = HOUSE_STATUS[h.status] || { label: h.status, color: "gray" };
+              return (
+                <article key={h.id} aria-label={h.location} style={{ background: COLORS.white, borderRadius: 16, overflow: "hidden", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", display: "flex", flexDirection: "column" }}>
+                  {h.photos.length ? <PhotoScroller photos={h.photos} place={h.location} height={220} /> : <div style={{ height: 220, display: "flex", alignItems: "center", justifyContent: "center", background: COLORS.grayLight, color: COLORS.gray }}>No photos</div>}
+                  <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8, flex: 1, fontSize: 14, color: COLORS.gray, overflowWrap: "anywhere" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: 17, color: COLORS.dark }}>{h.location}</div>
+                        <div>{h.area}</div>
+                      </div>
+                      <span style={{ whiteSpace: "nowrap" }}><Badge color={status.color}>{status.label}</Badge></span>
+                    </div>
+                    <div style={{ fontWeight: 800, fontSize: 16, color: COLORS.orange }}>KES {h.rent.toLocaleString()} a month</div>
+                    {bedroomsLabel(h.bedrooms) && <div>{bedroomsLabel(h.bedrooms)}</div>}
+                    {h.description && <div>{h.description}</div>}
+                    <div style={{ borderTop: `1px solid ${COLORS.grayLight}`, paddingTop: 8 }}>
+                      <div style={{ fontSize: 12 }}>Landlord</div>
+                      <div style={{ fontWeight: 700, color: COLORS.dark }}>{h.landlordName}</div>
+                      <a href={`tel:${h.contact}`} style={{ color: COLORS.green, fontWeight: 700 }}>{h.contact}</a>
+                    </div>
+                    <div style={{ fontSize: 12 }}>House number {houseNumber(h.id)}, listed {new Date(h.listedDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</div>
+                    <div style={{ display: "flex", gap: 10, marginTop: "auto", paddingTop: 8 }}>
+                      {h.status === "available"
+                        ? <button disabled={!!busyId} onClick={() => setStatus(h, "suspended")} style={button(COLORS.orangePale, COLORS.orange)}>Hide</button>
+                        : <button disabled={!!busyId} onClick={() => setStatus(h, "available")} style={button(COLORS.greenPale, COLORS.green)}>Show on site</button>}
+                      <button disabled={!!busyId} onClick={() => remove(h)} style={button("#FFEBEE", COLORS.red)}>Delete</button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </main>
+  );
+};
+
+const AdminPage = () => {
   const [adminKey, setAdminKey] = useState("");
   const [unlocked, setUnlocked] = useState(false);
   const [checking, setChecking] = useState(false);
   const [loginError, setLoginError] = useState("");
 
-  const revenue = matches.reduce((s, m) => s + m.seekerFee + m.landlordFee, 0);
-  const available = houses.filter(h => h.status === "available").length;
-  const searching = seekers.filter(s => s.status === "searching").length;
+  const lock = (reason) => {
+    setUnlocked(false);
+    setAdminKey("");
+    setLoginError(reason);
+  };
 
   // The API decides if the key is right. The key is kept in memory only,
   // so refreshing the page locks the dashboard again.
@@ -1304,9 +1408,10 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
     setChecking(true);
     setLoginError("");
     try {
-      const res = await fetch(`${API_URL.replace(/\/+$/, "")}/api/admin/check`, { headers: { "x-admin-key": adminKey } });
+      const res = await adminFetch("/api/admin/check", adminKey);
       if (res.ok) setUnlocked(true);
       else if (res.status === 401) setLoginError("Wrong password.");
+      else if (res.status === 429) setLoginError(TOO_MANY_GUESSES);
       else if (res.status === 503) setLoginError("Admin access is not set up on the server yet.");
       else setLoginError("Something went wrong. Please try again.");
     } catch (err) {
@@ -1329,253 +1434,7 @@ const AdminPage = ({ houses, setHouses, seekers, setSeekers, matches, setMatches
     </form>
   );
 
-  const handleMatch = () => {
-    if (!matchForm.seekerId || !matchForm.houseId) { alert("Select both seeker and house"); return; }
-    const newMatch = { id: "m" + Date.now(), ...matchForm, date: new Date().toISOString().split("T")[0], status: "confirmed" };
-    setMatches(prev => [newMatch, ...prev]);
-    setHouses(prev => prev.map(h => h.id === matchForm.houseId ? { ...h, status: "taken" } : h));
-    setSeekers(prev => prev.map(s => s.id === matchForm.seekerId ? { ...s, status: "matched" } : s));
-    setMatchModal(false);
-    setMatchForm({ seekerId: "", houseId: "", seekerFee: 500, landlordFee: 0 });
-  };
-
-  const toggleVerify = (houseId) => setHouses(prev => prev.map(h => h.id === houseId ? { ...h, verified: !h.verified } : h));
-  const deleteHouse = (houseId) => { if (window.confirm("Delete this house?")) setHouses(prev => prev.filter(h => h.id !== houseId)); };
-
-  const tabs = [
-    { key: "overview", label: "📊 Overview" },
-    { key: "houses", label: "🏠 Houses" },
-    { key: "seekers", label: "👥 Seekers" },
-    { key: "matches", label: "🤝 Matches" },
-  ];
-
-  return (
-    <div style={{ maxWidth: 1200, margin: "0 auto", padding: "24px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 900, color: COLORS.dark }}>⚙️ Admin Dashboard</h1>
-          <p style={{ margin: "4px 0 0", color: COLORS.gray, fontSize: 14 }}>VacantConnect Kenya — Control Centre</p>
-        </div>
-        <button onClick={() => setMatchModal(true)} style={{ background: COLORS.orange, color: COLORS.white, border: "none", borderRadius: 50, padding: "10px 22px", fontWeight: 700, cursor: "pointer" }}>
-          + New Match
-        </button>
-      </div>
-
-      {/* Tabs */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 24, background: COLORS.grayLight, padding: 4, borderRadius: 12, width: "fit-content" }}>
-        {tabs.map(t => (
-          <button key={t.key} onClick={() => setActiveTab(t.key)} style={{ padding: "8px 18px", borderRadius: 10, border: "none", background: activeTab === t.key ? COLORS.white : "transparent", color: activeTab === t.key ? COLORS.dark : COLORS.gray, fontWeight: activeTab === t.key ? 700 : 500, cursor: "pointer", fontSize: 14, boxShadow: activeTab === t.key ? "0 2px 8px rgba(0,0,0,0.08)" : "none", whiteSpace: "nowrap" }}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* OVERVIEW */}
-      {activeTab === "overview" && (
-        <div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16, marginBottom: 28 }}>
-            <StatCard label="Total Houses" value={houses.length} icon="home" color={COLORS.green} sub={`${available} available`} />
-            <StatCard label="Seekers Registered" value={seekers.length} icon="users" color={COLORS.blue} sub={`${searching} still searching`} />
-            <StatCard label="Matches Made" value={matches.length} icon="link" color={COLORS.orange} sub="this season" />
-            <StatCard label="Total Revenue" value={`KES ${revenue.toLocaleString()}`} icon="money" color={COLORS.orangeLight} sub="all time" />
-          </div>
-
-          {/* Quick actions */}
-          <div style={{ background: COLORS.white, borderRadius: 16, padding: 24, marginBottom: 20, boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
-            <h3 style={{ margin: "0 0 16px 0", fontWeight: 800 }}>🚨 Needs Attention</h3>
-            <div style={{ display: "grid", gap: 10 }}>
-              {houses.filter(h => !h.verified && h.status === "available").map(h => (
-                <div key={h.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, background: COLORS.orangePale, borderRadius: 10, padding: "10px 16px" }}>
-                  <div>
-                    <span style={{ fontWeight: 700 }}>{h.location}</span>
-                    <span style={{ color: COLORS.gray, fontSize: 13, marginLeft: 8 }}>by {h.landlordName} — KES {h.rent.toLocaleString()}</span>
-                  </div>
-                  <button onClick={() => toggleVerify(h.id)} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 8, padding: "6px 14px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
-                    Verify ✓
-                  </button>
-                </div>
-              ))}
-              {houses.filter(h => !h.verified && h.status === "available").length === 0 && (
-                <div style={{ color: COLORS.gray, fontSize: 14 }}>✅ All houses verified. Great job!</div>
-              )}
-            </div>
-          </div>
-
-          {/* Recent matches */}
-          <div style={{ background: COLORS.white, borderRadius: 16, padding: 24, boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
-            <h3 style={{ margin: "0 0 16px 0", fontWeight: 800 }}>🤝 Recent Matches</h3>
-            {matches.length === 0 ? <div style={{ color: COLORS.gray, fontSize: 14 }}>No matches yet. Click "New Match" to create one.</div> :
-              matches.slice(0, 5).map(m => {
-                const s = seekers.find(x => x.id === m.seekerId);
-                const h = houses.find(x => x.id === m.houseId);
-                return (
-                  <div key={m.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: `1px solid ${COLORS.grayLight}` }}>
-                    <div style={{ fontSize: 14 }}>
-                      <span style={{ fontWeight: 700 }}>{s?.name || "Unknown"}</span>
-                      <span style={{ color: COLORS.gray }}> matched with </span>
-                      <span style={{ fontWeight: 700 }}>{h?.location || "Unknown"}</span>
-                    </div>
-                    <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                      <Badge color="green">KES {(m.seekerFee + m.landlordFee).toLocaleString()}</Badge>
-                      <div style={{ fontSize: 11, color: COLORS.gray, marginTop: 2 }}>{m.date}</div>
-                    </div>
-                  </div>
-                );
-              })
-            }
-          </div>
-        </div>
-      )}
-
-      {/* HOUSES */}
-      {activeTab === "houses" && (
-        <div>
-          <div style={{ background: COLORS.white, borderRadius: 16, overflowX: "auto", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr style={{ background: COLORS.grayLight }}>
-                  {["Location", "Landlord", "Rent", "Beds", "Status", "Verified", "Actions"].map(h => (
-                    <th key={h} style={{ padding: "12px 16px", textAlign: "left", fontSize: 13, fontWeight: 700, color: COLORS.gray }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {houses.map((h, i) => (
-                  <tr key={h.id} style={{ borderBottom: `1px solid ${COLORS.grayLight}`, background: i % 2 === 0 ? COLORS.white : "#FAFAFA" }}>
-                    <td style={{ padding: "12px 16px", fontWeight: 700, fontSize: 14 }}>{h.location}</td>
-                    <td style={{ padding: "12px 16px", fontSize: 14, color: COLORS.gray }}>{h.landlordName}</td>
-                    <td style={{ padding: "12px 16px", fontSize: 14, fontWeight: 700, color: COLORS.orange }}>KES {h.rent.toLocaleString()}</td>
-                    <td style={{ padding: "12px 16px", fontSize: 14 }}>{bedroomsLabel(h.bedrooms)}</td>
-                    <td style={{ padding: "12px 16px" }}><Badge color={h.status === "available" ? "green" : "gray"}>{h.status}</Badge></td>
-                    <td style={{ padding: "12px 16px" }}>
-                      <button onClick={() => toggleVerify(h.id)} style={{ background: h.verified ? COLORS.greenPale : COLORS.orangePale, color: h.verified ? COLORS.green : COLORS.orange, border: "none", borderRadius: 6, padding: "4px 10px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
-                        {h.verified ? "✓ Verified" : "Unverified"}
-                      </button>
-                    </td>
-                    <td style={{ padding: "12px 16px" }}>
-                      <button onClick={() => deleteHouse(h.id)} style={{ background: "#FFEBEE", color: COLORS.red, border: "none", borderRadius: 6, padding: "4px 10px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* SEEKERS */}
-      {activeTab === "seekers" && (
-        <div style={{ background: COLORS.white, borderRadius: 16, overflowX: "auto", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr style={{ background: COLORS.grayLight }}>
-                {["Name", "Budget", "Location", "Bedrooms", "Contact", "Status", "Registered"].map(h => (
-                  <th key={h} style={{ padding: "12px 16px", textAlign: "left", fontSize: 13, fontWeight: 700, color: COLORS.gray }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {seekers.map((s, i) => (
-                <tr key={s.id} style={{ borderBottom: `1px solid ${COLORS.grayLight}`, background: i % 2 === 0 ? COLORS.white : "#FAFAFA" }}>
-                  <td style={{ padding: "12px 16px", fontWeight: 700, fontSize: 14 }}>{s.name}</td>
-                  <td style={{ padding: "12px 16px", fontSize: 14, fontWeight: 700, color: COLORS.green }}>KES {s.budget.toLocaleString()}</td>
-                  <td style={{ padding: "12px 16px", fontSize: 14 }}>{s.location}</td>
-                  <td style={{ padding: "12px 16px", fontSize: 14 }}>{bedroomsLabel(s.bedrooms)}</td>
-                  <td style={{ padding: "12px 16px", fontSize: 14, color: COLORS.gray }}>{s.contact}</td>
-                  <td style={{ padding: "12px 16px" }}><Badge color={s.status === "matched" ? "green" : "orange"}>{s.status}</Badge></td>
-                  <td style={{ padding: "12px 16px", fontSize: 13, color: COLORS.gray }}>{s.registeredDate}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* MATCHES */}
-      {activeTab === "matches" && (
-        <div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginBottom: 20 }}>
-            <StatCard label="Total Matches" value={matches.length} icon="link" color={COLORS.green} />
-            <StatCard label="Seeker Fees" value={`KES ${matches.reduce((s, m) => s + m.seekerFee, 0).toLocaleString()}`} icon="money" color={COLORS.blue} />
-            <StatCard label="Landlord Fees" value={`KES ${matches.reduce((s, m) => s + m.landlordFee, 0).toLocaleString()}`} icon="key" color={COLORS.orange} />
-          </div>
-          <div style={{ background: COLORS.white, borderRadius: 16, overflowX: "auto", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr style={{ background: COLORS.grayLight }}>
-                  {["Seeker", "House", "Date", "Seeker Fee", "Landlord Fee", "Total", "Status"].map(h => (
-                    <th key={h} style={{ padding: "12px 16px", textAlign: "left", fontSize: 13, fontWeight: 700, color: COLORS.gray }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {matches.map((m, i) => {
-                  const s = seekers.find(x => x.id === m.seekerId);
-                  const h = houses.find(x => x.id === m.houseId);
-                  return (
-                    <tr key={m.id} style={{ borderBottom: `1px solid ${COLORS.grayLight}`, background: i % 2 === 0 ? COLORS.white : "#FAFAFA" }}>
-                      <td style={{ padding: "12px 16px", fontWeight: 700, fontSize: 14 }}>{s?.name || m.seekerId}</td>
-                      <td style={{ padding: "12px 16px", fontSize: 14 }}>{h?.location || m.houseId}</td>
-                      <td style={{ padding: "12px 16px", fontSize: 13, color: COLORS.gray }}>{m.date}</td>
-                      <td style={{ padding: "12px 16px", fontWeight: 700, color: COLORS.blue }}>KES {m.seekerFee}</td>
-                      <td style={{ padding: "12px 16px", fontWeight: 700, color: COLORS.orange }}>KES {m.landlordFee}</td>
-                      <td style={{ padding: "12px 16px", fontWeight: 800, color: COLORS.green }}>KES {m.seekerFee + m.landlordFee}</td>
-                      <td style={{ padding: "12px 16px" }}><Badge color="green">{m.status}</Badge></td>
-                    </tr>
-                  );
-                })}
-                {matches.length === 0 && (
-                  <tr><td colSpan={7} style={{ textAlign: "center", padding: 40, color: COLORS.gray }}>No matches yet. Click "+ New Match" to create your first.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Match Modal */}
-      <Modal open={matchModal} onClose={() => setMatchModal(false)} title="🤝 Create New Match">
-        <p style={{ color: COLORS.gray, fontSize: 14, marginBottom: 16 }}>Connect a seeker to an available house and record the fees.</p>
-        <div style={{ marginBottom: 16 }}>
-          <label style={{ display: "block", fontWeight: 700, fontSize: 13, color: COLORS.dark, marginBottom: 6 }}>Select Seeker <span style={{ color: COLORS.orange }}>*</span></label>
-          <select value={matchForm.seekerId} onChange={e => setMatchForm({ ...matchForm, seekerId: e.target.value })} style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.grayLight}`, fontSize: 14, outline: "none" }}>
-            <option value="">-- Choose a seeker --</option>
-            {seekers.filter(s => s.status === "searching").map(s => (
-              <option key={s.id} value={s.id}>{s.name} — Budget KES {s.budget.toLocaleString()} — {s.location}</option>
-            ))}
-          </select>
-        </div>
-        <div style={{ marginBottom: 16 }}>
-          <label style={{ display: "block", fontWeight: 700, fontSize: 13, color: COLORS.dark, marginBottom: 6 }}>Select House <span style={{ color: COLORS.orange }}>*</span></label>
-          <select value={matchForm.houseId} onChange={e => setMatchForm({ ...matchForm, houseId: e.target.value })} style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.grayLight}`, fontSize: 14, outline: "none" }}>
-            <option value="">-- Choose a house --</option>
-            {houses.filter(h => h.status === "available").map(h => (
-              <option key={h.id} value={h.id}>{h.location} — KES {h.rent.toLocaleString()} — {bedroomsLabel(h.bedrooms)} — {h.landlordName}</option>
-            ))}
-          </select>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
-          <div>
-            <label style={{ display: "block", fontWeight: 700, fontSize: 13, color: COLORS.dark, marginBottom: 6 }}>Seeker Fee (KES)</label>
-            <input type="number" value={matchForm.seekerFee} onChange={e => setMatchForm({ ...matchForm, seekerFee: parseInt(e.target.value) })} style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.grayLight}`, fontSize: 14, boxSizing: "border-box", outline: "none" }} />
-          </div>
-          <div>
-            <label style={{ display: "block", fontWeight: 700, fontSize: 13, color: COLORS.dark, marginBottom: 6 }}>Landlord Fee (KES)</label>
-            <input type="number" value={matchForm.landlordFee} onChange={e => setMatchForm({ ...matchForm, landlordFee: parseInt(e.target.value) })} style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.grayLight}`, fontSize: 14, boxSizing: "border-box", outline: "none" }} />
-          </div>
-        </div>
-        <div style={{ background: COLORS.greenPale, borderRadius: 10, padding: 12, marginBottom: 16, display: "flex", justifyContent: "space-between" }}>
-          <span style={{ fontWeight: 700, color: COLORS.green }}>Total Revenue</span>
-          <span style={{ fontWeight: 900, fontSize: 18, color: COLORS.green }}>KES {(matchForm.seekerFee + matchForm.landlordFee).toLocaleString()}</span>
-        </div>
-        <button onClick={handleMatch} style={{ width: "100%", background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, fontSize: 15, cursor: "pointer" }}>
-          ✅ Confirm Match
-        </button>
-      </Modal>
-    </div>
-  );
+  return <AdminHouses adminKey={adminKey} onLock={lock} />;
 };
 
 // ─── MAIN APP ─────────────────────────────────────────────────────────────────
@@ -1592,9 +1451,6 @@ export default function App() {
   const [pressedHouse, setPressedHouse] = useState(null);
   const listScroll = useRef(0); // where the list was before a house was opened
   const shownHouse = useRef(houseId);
-  const [houses, setHouses] = useState(SAMPLE_HOUSES);
-  const [seekers, setSeekers] = useState(SAMPLE_SEEKERS);
-  const [matches, setMatches] = useState(SAMPLE_MATCHES);
 
   // Open a page. Filters are only passed by the home page search.
   const setPage = (next, filters = EMPTY_FILTERS) => {
@@ -1638,38 +1494,12 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  // Persist to storage
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const h = await window.storage?.get("vc_houses");
-        const s = await window.storage?.get("vc_seekers");
-        const m = await window.storage?.get("vc_matches");
-        if (h) setHouses(JSON.parse(h.value));
-        if (s) setSeekers(JSON.parse(s.value));
-        if (m) setMatches(JSON.parse(m.value));
-      } catch (e) {}
-    };
-    load();
-  }, []);
-
-  useEffect(() => {
-    const save = async () => {
-      try {
-        await window.storage?.set("vc_houses", JSON.stringify(houses));
-        await window.storage?.set("vc_seekers", JSON.stringify(seekers));
-        await window.storage?.set("vc_matches", JSON.stringify(matches));
-      } catch (e) {}
-    };
-    save();
-  }, [houses, seekers, matches]);
-
   const renderPage = () => {
     switch (page) {
       case "home": return <HomePage setPage={setPage} openHouse={openHouse} />;
       case "find": return <FindPage key={visit} initialFilters={findFilters} startRegister={startRegister} openHouse={openHouse} />;
-      case "list": return <ListPage houses={houses} setHouses={setHouses} />;
-      case "admin": return <AdminPage houses={houses} setHouses={setHouses} seekers={seekers} setSeekers={setSeekers} matches={matches} setMatches={setMatches} />;
+      case "list": return <ListPage />;
+      case "admin": return <AdminPage />;
       default: return null;
     }
   };
