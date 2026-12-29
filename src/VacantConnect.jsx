@@ -1261,42 +1261,11 @@ const HOUSE_STATUS = {
 };
 
 // Every house, hidden ones too. Only shown once the server has accepted the password.
-const AdminHouses = ({ adminKey, onLock }) => {
+const AdminHouses = ({ ask }) => {
   const [houses, setHouses] = useState([]);
   const [loadState, setLoadState] = useState("loading"); // "loading" | "ready" | "error"
   const [busyId, setBusyId] = useState(null); // one change at a time
   const [error, setError] = useState("");
-
-  // Lock after 15 minutes without use. The time is checked before a touch counts as use,
-  // because timers stop while a phone sleeps.
-  useEffect(() => {
-    let lastUse = Date.now();
-    const lockIfIdle = () => {
-      const idle = Date.now() - lastUse >= IDLE_LOCK_MS;
-      if (idle) onLock("Locked after 15 minutes without use.");
-      return idle;
-    };
-    const onUse = () => { if (!lockIfIdle()) lastUse = Date.now(); };
-    const uses = ["pointerdown", "keydown", "scroll"];
-    const timer = setInterval(lockIfIdle, 10 * 1000);
-    uses.forEach(use => window.addEventListener(use, onUse));
-    document.addEventListener("visibilitychange", lockIfIdle);
-    return () => {
-      clearInterval(timer);
-      uses.forEach(use => window.removeEventListener(use, onUse));
-      document.removeEventListener("visibilitychange", lockIfIdle);
-    };
-  }, []);
-
-  // Returns the server's data, or null if it no longer accepts the password
-  const ask = async (path, options) => {
-    const res = await adminFetch(path, adminKey, options);
-    if (res.status === 401) { onLock("Please enter your password again."); return null; }
-    if (res.status === 429) { onLock(TOO_MANY_GUESSES); return null; }
-    const body = await res.json();
-    if (!res.ok || body?.success !== true) throw new Error("Request failed");
-    return body;
-  };
 
   const load = async () => {
     try {
@@ -1388,6 +1357,204 @@ const AdminHouses = ({ adminKey, onLock }) => {
   );
 };
 
+const shortDate = (date) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const homeLabel = (bedrooms) => bedrooms === 0 ? "Bedsitter" : bedrooms ? `${bedrooms} bedroom${bedrooms === 1 ? "" : "s"}` : "Any size";
+
+// Houses on the site that fit a search. No area or no bedrooms given means anything fits.
+// "Kasarani or Ruiru" fits a house in Kasarani, but "Ruiru, Nairobi" does not fit all of Nairobi.
+const housesFor = (search, houses) => {
+  const wanted = (search.location || "").trim().toLowerCase();
+  return houses.filter(h => {
+    const place = h.location.trim().toLowerCase();
+    return h.status === "available" && h.rent <= search.budget
+      && (!Number.isInteger(search.bedrooms) || h.bedrooms === search.bedrooms)
+      && (!wanted || place.includes(wanted) || h.area.toLowerCase().includes(wanted) || (!!place && wanted.includes(place)));
+  });
+};
+
+// Sign-ups from before consent was recorded were promised deletion after 6 months
+const deletionDate = (searches) => {
+  const old = searches.filter(s => !s.consent_version).map(s => { const d = new Date(s.created_at); d.setMonth(d.getMonth() + 6); return d; });
+  return old.length ? new Date(Math.min(...old)) : null;
+};
+
+// Opens WhatsApp with a message ready. Nothing is sent until the owner presses send there.
+const personWhatsAppLink = ({ name, contact, searches, matches }) => {
+  const area = searches[0].location;
+  const site = window.location.origin + window.location.pathname;
+  const text = [
+    `Hello ${name}, this is VacantConnect. This number was registered with us to find a house${area ? ` in ${area}` : ""}. Did you request this? If not, tell us and we'll delete your details.`,
+    ...(matches.length ? [matches.length === 1 ? "This house may suit you:" : "These houses may suit you:"] : []),
+    ...matches.slice(0, 3).map(h => `${homeLabel(h.bedrooms) === "Any size" ? "House" : homeLabel(h.bedrooms)} in ${h.location}, KES ${h.rent.toLocaleString()} a month: ${site}#house=${h.id}`),
+  ].join("\n\n");
+  return `https://wa.me/${contact.replace(/^0/, "254").replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+};
+
+// Everyone who registered: one card per phone number, with all their searches
+const AdminPeople = ({ ask }) => {
+  const [people, setPeople] = useState([]);
+  const [loadState, setLoadState] = useState("loading"); // "loading" | "ready" | "error"
+  const [busyId, setBusyId] = useState(null); // one change at a time
+  const [error, setError] = useState("");
+
+  const load = async () => {
+    try {
+      const replies = await Promise.all([ask("/api/seekers"), ask("/api/admin/houses")]);
+      if (!replies.every(Boolean)) return;
+      const houses = replies[1].data.map(toCardHouse);
+      const byNumber = new Map();
+      replies[0].data.forEach(row => byNumber.set(row.contact, [...(byNumber.get(row.contact) || []), row]));
+      setPeople([...byNumber.values()].map(searches => ({ // newest search first
+        id: searches[0].id,
+        name: searches[0].name,
+        contact: searches[0].contact,
+        email: searches.map(s => s.email).find(Boolean),
+        news: !!searches[0].marketing_consent_at,
+        looking: searches.some(s => s.status === "searching"),
+        deleteBy: deletionDate(searches),
+        searches,
+        matches: houses.filter(h => searches.some(s => s.status === "searching" && housesFor(s, [h]).length)),
+      })));
+      setLoadState("ready");
+    } catch (err) {
+      setLoadState("error");
+    }
+  };
+  useEffect(() => { load(); }, []);
+
+  // After every change the list is loaded again, so it always shows what the server really has
+  const change = async (person, options) => {
+    if (busyId) return;
+    setBusyId(person.id);
+    setError("");
+    try {
+      if (!await ask(`/api/seekers/${person.id}`, options)) return;
+    } catch (err) {
+      setError(`That did not work for ${person.name}. The list below shows how things are now.`);
+    }
+    await load();
+    setBusyId(null);
+  };
+  const setStatus = (person, status) => change(person, { method: "PATCH", body: JSON.stringify({ status }) });
+  const remove = (person) => {
+    if (busyId) return;
+    const count = person.searches.length;
+    if (window.confirm(`Delete all details for ${person.name}, ${person.contact}? This removes ${count} ${count === 1 ? "search" : "searches"} for good and can't be undone.`)) change(person, { method: "DELETE" });
+  };
+
+  const button = (background, color) => ({ flex: 1, background, color, border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 700, fontSize: 14, cursor: "pointer", opacity: busyId ? 0.6 : 1 });
+  const looking = people.filter(p => p.looking);
+  const found = people.filter(p => !p.looking);
+
+  const personCard = (p) => {
+    const daysLeft = p.deleteBy && (p.deleteBy - Date.now()) / (24 * 60 * 60 * 1000);
+    return (
+      <article key={p.contact} aria-label={p.name} style={{ background: COLORS.white, borderRadius: 16, padding: 16, boxShadow: "0 2px 12px rgba(0,0,0,0.06)", display: "flex", flexDirection: "column", gap: 10, fontSize: 14, color: COLORS.gray, overflowWrap: "anywhere" }}>
+        <div>
+          <div style={{ fontWeight: 800, fontSize: 17, color: COLORS.dark }}>{p.name}</div>
+          <a href={`tel:${p.contact}`} style={{ color: COLORS.green, fontWeight: 700 }}>{p.contact}</a>
+          {p.email && <div>{p.email}</div>}
+        </div>
+        {p.searches.map(s => (
+          <div key={s.id} style={{ borderTop: `1px solid ${COLORS.grayLight}`, paddingTop: 8 }}>
+            <div style={{ fontWeight: 700, color: COLORS.dark }}>{`${homeLabel(s.bedrooms)} in ${s.location || "any area"}, up to KES ${Number(s.budget).toLocaleString()}`}</div>
+            <div style={{ fontSize: 12 }}>{`Registered ${shortDate(s.created_at)}${s.name !== p.name ? ` as ${s.name}` : ""}${s.move_in_date ? `, moving in ${shortDate(s.move_in_date)}` : ""}`}</div>
+          </div>
+        ))}
+        {p.looking && (
+          <div style={{ background: p.matches.length ? COLORS.greenPale : COLORS.grayLight, borderRadius: 10, padding: 10 }}>
+            {p.matches.length ? <div style={{ fontWeight: 700, color: COLORS.green }}>Matching houses</div> : "No matching house on the site now."}
+            {p.matches.map(h => <a key={h.id} href={houseAddress(h.id)} target="_blank" rel="noopener noreferrer" style={{ display: "block", padding: "6px 0", color: COLORS.green }}>{[h.location, bedroomsLabel(h.bedrooms), `KES ${h.rent.toLocaleString()}`].filter(Boolean).join(", ")}</a>)}
+          </div>
+        )}
+        <div style={{ fontSize: 12 }}>{p.news ? "Said yes to news and offers" : "No news or offers"}</div>
+        {p.deleteBy && <div style={{ fontSize: 12, fontWeight: 700, color: daysLeft <= 30 ? COLORS.red : COLORS.gray }}>{`${daysLeft <= 0 ? "Delete now: we promised by" : "Delete by"} ${shortDate(p.deleteBy)}`}</div>}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: "auto" }}>
+          <a href={personWhatsAppLink(p)} target="_blank" rel="noopener noreferrer" style={{ ...button(COLORS.green, COLORS.white), opacity: 1, flex: "1 0 100%", boxSizing: "border-box", textAlign: "center", textDecoration: "none" }}>Message on WhatsApp</a>
+          {p.looking
+            ? <button disabled={!!busyId} onClick={() => setStatus(p, "matched")} style={button(COLORS.greenPale, COLORS.green)}>Found a house</button>
+            : <button disabled={!!busyId} onClick={() => setStatus(p, "searching")} style={button(COLORS.orangePale, COLORS.orange)}>Still looking</button>}
+          <button disabled={!!busyId} onClick={() => remove(p)} style={button("#FFEBEE", COLORS.red)}>Delete details</button>
+        </div>
+      </article>
+    );
+  };
+  const group = (title, list) => list.length > 0 && (
+    <section aria-label={title} style={{ marginBottom: 28 }}>
+      <h2 style={{ fontSize: 18, fontWeight: 800, color: COLORS.dark, margin: "0 0 12px" }}>{title}</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap: 20 }}>{list.map(personCard)}</div>
+    </section>
+  );
+
+  return (
+    <main style={{ maxWidth: 1200, margin: "0 auto", padding: "24px 16px" }}>
+      <h1 style={{ margin: 0, fontSize: 28, fontWeight: 900, color: COLORS.dark }}>People who registered</h1>
+      {loadState === "loading" && <p style={{ color: COLORS.gray }}>Loading people...</p>}
+      {loadState === "error" && (
+        <div role="alert" style={{ margin: "16px 0" }}>
+          <p style={{ color: COLORS.red }}>We couldn't load the people right now.</p>
+          <button onClick={() => { setLoadState("loading"); setError(""); load(); }} style={{ ...button(COLORS.green, COLORS.white), flex: "none" }}>Try Again</button>
+        </div>
+      )}
+      {loadState === "ready" && (
+        <>
+          <p style={{ margin: "4px 0 20px", color: COLORS.gray, fontSize: 14 }}>{people.length ? `${people.length} ${people.length === 1 ? "person" : "people"}: ${looking.length} looking, ${found.length} found a house` : "Nobody has registered yet."}</p>
+          {error && <p role="alert" style={{ color: COLORS.red, fontSize: 14 }}>{error}</p>}
+          {group("Looking", looking)}
+          {group("Found a house", found)}
+        </>
+      )}
+    </main>
+  );
+};
+
+// The tabs. Holds the password and the idle lock for all of them.
+const AdminDashboard = ({ adminKey, onLock }) => {
+  const [tab, setTab] = useState("Houses");
+
+  // Lock after 15 minutes without use. The time is checked before a touch counts as use,
+  // because timers stop while a phone sleeps.
+  useEffect(() => {
+    let lastUse = Date.now();
+    const lockIfIdle = () => {
+      const idle = Date.now() - lastUse >= IDLE_LOCK_MS;
+      if (idle) onLock("Locked after 15 minutes without use.");
+      return idle;
+    };
+    const onUse = () => { if (!lockIfIdle()) lastUse = Date.now(); };
+    const uses = ["pointerdown", "keydown", "scroll"];
+    const timer = setInterval(lockIfIdle, 10 * 1000);
+    uses.forEach(use => window.addEventListener(use, onUse));
+    document.addEventListener("visibilitychange", lockIfIdle);
+    return () => {
+      clearInterval(timer);
+      uses.forEach(use => window.removeEventListener(use, onUse));
+      document.removeEventListener("visibilitychange", lockIfIdle);
+    };
+  }, []);
+
+  // Returns the server's data, or null if it no longer accepts the password
+  const ask = async (path, options) => {
+    const res = await adminFetch(path, adminKey, options);
+    if (res.status === 401) { onLock("Please enter your password again."); return null; }
+    if (res.status === 429) { onLock(TOO_MANY_GUESSES); return null; }
+    const body = await res.json();
+    if (!res.ok || body?.success !== true) throw new Error("Request failed");
+    return body;
+  };
+
+  return (
+    <>
+      <nav aria-label="Admin" style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0", display: "flex", gap: 10, boxSizing: "border-box" }}>
+        {["Houses", "People"].map(name => (
+          <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)} style={{ flex: "0 1 140px", minHeight: 44, border: "none", borderRadius: 10, fontWeight: 800, fontSize: 15, cursor: "pointer", background: tab === name ? COLORS.green : COLORS.greenPale, color: tab === name ? COLORS.white : COLORS.green }}>{name}</button>
+        ))}
+      </nav>
+      {tab === "Houses" ? <AdminHouses ask={ask} /> : <AdminPeople ask={ask} />}
+    </>
+  );
+};
+
 const AdminPage = () => {
   const [adminKey, setAdminKey] = useState("");
   const [unlocked, setUnlocked] = useState(false);
@@ -1434,7 +1601,7 @@ const AdminPage = () => {
     </form>
   );
 
-  return <AdminHouses adminKey={adminKey} onLock={lock} />;
+  return <AdminDashboard adminKey={adminKey} onLock={lock} />;
 };
 
 // ─── MAIN APP ─────────────────────────────────────────────────────────────────
