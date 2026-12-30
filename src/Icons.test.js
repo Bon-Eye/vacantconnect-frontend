@@ -14,7 +14,7 @@ test('no emojis are left in the site code', () => {
 test('the three home page steps show a drawn icon each', () => {
   global.fetch = jest.fn(() => new Promise(() => {}));
   const { container } = render(<App />);
-  const names = [...container.querySelectorAll('.vc-icon-circle')].map(icon => icon.dataset.icon);
+  const names = [...container.querySelectorAll('.vc-icon-circle')].filter(icon => !icon.closest('.vc-landlord-card')).map(icon => icon.dataset.icon);
   expect(names).toEqual(['search', 'home', 'phone']);
   container.querySelectorAll('.vc-icon-circle').forEach(icon => expect(icon.querySelector('path')).toBeInTheDocument());
 });

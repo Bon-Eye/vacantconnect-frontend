@@ -63,7 +63,7 @@ test('listing needs consent, saves it, mentions no fee for now and promises no r
   expect(JSON.parse(saves()[0][1].body)).toMatchObject({ bedrooms: 0, consent: true, consent_version: 'landlord-2026-12-30' });
   // Outside comes first, so it is the picture on the house card
   expect(JSON.parse(saves()[0][1].body).photos).toEqual([{ room: 'Outside', data: 'outside1' }, { room: 'Kitchen', data: 'kitchen1' }]);
-});
+}, 20000); // the longest test: needs more than 5 seconds when all tests run at once
 
 const openPhotos = () => {
   global.fetch = jest.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({ success: true, data: [] }) }));

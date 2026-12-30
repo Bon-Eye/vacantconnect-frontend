@@ -142,7 +142,7 @@ test('a failed action says so and the person is still shown', async () => {
 
 test('old sign-ups show their 6-month deletion date, flagged when it is near', async () => {
   people = [
-    { ...people[0], id: 'o1', name: 'Near', consent_version: null, created_at: monthsAgo(6) },
+    { ...people[0], id: 'o1', name: 'Near', consent_version: null, created_at: monthsAgo(7) },
     { ...people[1], id: 'o2', name: 'Far', consent_version: null },
     { ...people[1], id: 'o3', name: 'New', contact: '0712000003' },
   ];

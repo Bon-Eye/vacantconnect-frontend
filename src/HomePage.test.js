@@ -73,3 +73,10 @@ test('admin has no menu link and opens only at #admin, behind the password', asy
   expect(window.location.hash).toBe('');
   await screen.findByText('5 houses found');
 });
+
+test('the landlord card under the search opens the List House page', () => {
+  render(<App />);
+  const card = screen.getByRole('button', { name: /^List Your House\s*Have a vacant house\? It's free\.$/ });
+  fireEvent.click(card);
+  expect(screen.getByText('Your Full Name')).toBeInTheDocument();
+});

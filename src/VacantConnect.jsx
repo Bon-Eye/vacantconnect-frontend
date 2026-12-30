@@ -46,6 +46,7 @@ const Icon = ({ name, size = 20, color = "currentColor" }) => {
     alert: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />,
     bulb: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />,
     clipboard: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />,
+    arrow: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14m-6-6l6 6-6 6" />,
     whatsapp: null,
   };
   return (
@@ -401,8 +402,14 @@ const HomePage = ({ setPage, openHouse }) => {
               Search houses
             </button>
           </form>
-          <button onClick={() => setPage("list")} style={{ background: "transparent", color: COLORS.white, border: "none", padding: 8, marginTop: 16, fontWeight: 600, fontSize: 14, textDecoration: "underline", cursor: "pointer" }}>
-            List Your House
+          {/* For landlords: the whole card can be pressed */}
+          <button className="vc-landlord-card" onClick={() => setPage("list")} style={{ width: "100%", background: COLORS.white, border: "none", borderRadius: 20, padding: "16px 20px", marginTop: 16, display: "flex", alignItems: "center", gap: 14, textAlign: "left", fontFamily: "inherit", cursor: "pointer", boxShadow: "0 8px 30px rgba(0,0,0,0.15)" }}>
+            <IconCircle name="home" size={48} />
+            <span style={{ flex: 1 }}>
+              <span style={{ display: "block", color: COLORS.dark, fontWeight: 800, fontSize: 16 }}>List Your House</span>{" "}
+              <span style={{ display: "block", color: COLORS.gray, fontSize: 14, marginTop: 2 }}>Have a vacant house? It's free.</span>
+            </span>
+            <Icon name="arrow" size={22} color={COLORS.green} />
           </button>
         </div>
       </div>
