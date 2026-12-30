@@ -560,7 +560,7 @@ const PochiPayment = ({ house }) => (
 );
 
 // Shown in both notices and under Read more. If it changes, change both consent versions too.
-const WHERE_KEPT = "with established cloud providers, on password-protected servers in Germany (Supabase, our database) and the USA (Render, our server). We also keep a private backup copy in Google Drive, which Google may store in other countries. Privacy laws abroad differ from Kenya's, so your rights could be harder to use there. If you ask us to delete your details, we remove them from the backup too.";
+const WHERE_KEPT = "with established cloud providers, on password-protected servers in Germany (Supabase, our database) and the USA (Render, our server). We also keep a private backup copy in Google Drive, which Google may store in other countries. Privacy laws abroad differ from Kenya's, so your rights could be harder to use there.";
 
 const PrivacyNotice = ({ summary, choice, sharing, keeping }) => (
   <div style={{ background: COLORS.greenPale, borderRadius: 10, padding: 14, marginBottom: 14, fontSize: 13, color: COLORS.dark, lineHeight: 1.5 }}>

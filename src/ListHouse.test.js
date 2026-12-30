@@ -43,7 +43,8 @@ test('listing needs consent, saves it, mentions no fee for now and promises no r
   expect(ageBox.closest('label')).not.toHaveTextContent(/Germany|USA/);
   fireEvent.click(screen.getByRole('button', { name: 'Read more' }));
   expect(screen.getByText(/^Your details are kept/)).toHaveTextContent(/Germany.*USA.*backup copy in Google Drive/);
-  expect(screen.getByText('Where they are kept:').closest('li')).toHaveTextContent(/backup copy in Google Drive.*remove them from the backup too/);
+  expect(screen.getByText('Where they are kept:').closest('li')).toHaveTextContent(/backup copy in Google Drive/);
+  expect(document.body.textContent).not.toMatch(/from the backup/);
   fireEvent.click(ageBox);
   click(/List My House/);
   expect(screen.getByRole('alert')).toHaveTextContent(/tick both boxes/);

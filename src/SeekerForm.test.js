@@ -92,7 +92,8 @@ test('where details are stored shows only after pressing Read more', async () =>
   expect(shown()).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Read more' }));
   expect(shown()).toHaveTextContent(/Germany.*USA.*backup copy in Google Drive.*rights could be harder to use/);
-  expect(screen.getByText('Where they are kept:').closest('li')).toHaveTextContent(/backup copy in Google Drive.*remove them from the backup too/);
+  expect(screen.getByText('Where they are kept:').closest('li')).toHaveTextContent(/backup copy in Google Drive/);
+  expect(document.body.textContent).not.toMatch(/from the backup/);
   expect(box).not.toBeChecked();
   fireEvent.click(screen.getByRole('button', { name: 'Read less' }));
   expect(shown()).toBeNull();
