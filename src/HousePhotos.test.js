@@ -42,5 +42,5 @@ test('one photo has no arrows', async () => {
 test('a house without photos still shows the house picture', async () => {
   await openFind(house(undefined));
   expect(screen.queryByRole('group', { name: /Photos/ })).toBeNull();
-  expect(screen.getByText('🏠')).toBeInTheDocument();
+  expect(document.querySelector('.vc-house-picture [data-icon="home"]')).toBeInTheDocument();
 });

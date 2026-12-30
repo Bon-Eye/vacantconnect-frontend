@@ -14,5 +14,5 @@ test('house details ask for no payment before the Board replies, and still offer
   expect(document.body.textContent).not.toMatch(/seeker/i);
   fireEvent.click(screen.getByRole('button', { name: 'Register free' }));
   expect(screen.getByRole('heading', { name: 'Register' })).toBeInTheDocument();
-  expect(screen.getByText('🔒 How we look after your details')).toBeInTheDocument();
+  expect(screen.getByText('How we look after your details')).toBeInTheDocument();
 });

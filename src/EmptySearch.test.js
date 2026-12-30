@@ -73,7 +73,7 @@ test('search alert: the form is filled in, still needs consent, and saves', asyn
   expect(screen.getByPlaceholderText('e.g. Kasarani, Rongai')).toHaveValue('Ruiru');
   expect(screen.getAllByPlaceholderText('e.g. 20000')[1]).toHaveValue(20000);
   expect(screen.getAllByRole('combobox')[1]).toHaveValue('2');
-  expect(screen.getByText('🔒 How we look after your details')).toBeInTheDocument();
+  expect(screen.getByText('How we look after your details')).toBeInTheDocument();
   screen.getAllByRole('checkbox').forEach(box => expect(box).not.toBeChecked());
   expect(document.body.textContent).toMatch(/Registering is free\./);
   expect(document.body.textContent).not.toMatch(BANNED_WORDING);

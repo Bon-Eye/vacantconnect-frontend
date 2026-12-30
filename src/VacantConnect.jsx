@@ -41,14 +41,26 @@ const Icon = ({ name, size = 20, color = "currentColor" }) => {
     menu: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />,
     trash: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />,
     eye: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />,
+    lock: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />,
+    clock: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />,
+    alert: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />,
+    bulb: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />,
+    clipboard: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />,
     whatsapp: null,
   };
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} xmlns="http://www.w3.org/2000/svg">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
       {icons[name]}
     </svg>
   );
 };
+
+// A line icon inside a pale circle, for page titles, steps and messages.
+const IconCircle = ({ name, size = 64, tone = "green", style }) => (
+  <span className="vc-icon-circle" data-icon={name} aria-hidden="true" style={{ width: size, height: size, borderRadius: "50%", background: tone === "orange" ? COLORS.orangePale : COLORS.greenPale, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, ...style }}>
+    <Icon name={name} size={Math.round(size * 0.47)} color={tone === "orange" ? COLORS.orange : COLORS.green} />
+  </span>
+);
 
 // ─── BADGE ───────────────────────────────────────────────────────────────────
 
@@ -234,7 +246,7 @@ const HouseCard = ({ house, onContact, compact }) => (
     onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "0 2px 16px rgba(0,0,0,0.08)"; }}>
     {/* Photos, or a house picture if there are none */}
     <div style={{ height: house.photos?.length ? 220 : compact ? 100 : 140, background: `linear-gradient(135deg, ${COLORS.greenLight}20, ${COLORS.orangeLight}20)`, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
-      {house.photos?.length ? <PhotoScroller photos={house.photos} place={house.location} height="100%" /> : <div style={{ fontSize: 40 }}>🏠</div>}
+      {house.photos?.length ? <PhotoScroller photos={house.photos} place={house.location} height="100%" /> : <span className="vc-house-picture"><IconCircle name="home" /></span>}
       {house.verified && (
         <div style={{ position: "absolute", top: 10, left: 10, background: COLORS.greenLight, color: COLORS.white, borderRadius: 20, padding: "3px 10px", fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", gap: 4 }}>
           <Icon name="shield" size={12} color="white" /> Verified
@@ -372,7 +384,7 @@ const HomePage = ({ setPage, openHouse }) => {
         <div style={{ position: "absolute", inset: 0, backgroundImage: "radial-gradient(circle at 20% 50%, rgba(255,255,255,0.05) 0%, transparent 50%), radial-gradient(circle at 80% 20%, rgba(255,165,0,0.08) 0%, transparent 40%)" }} />
         <div style={{ position: "relative", maxWidth: 700, margin: "0 auto" }}>
           <div style={{ display: "inline-block", background: "rgba(255,255,255,0.15)", borderRadius: 30, padding: "6px 18px", color: COLORS.white, fontSize: 13, fontWeight: 700, marginBottom: 20, letterSpacing: 0.5 }}>
-            🇰🇪 Built For Kenya
+            Built For Kenya
           </div>
           <h1 style={{ color: COLORS.white, fontSize: "clamp(32px, 5vw, 52px)", fontWeight: 900, margin: "0 0 16px 0", lineHeight: 1.15, fontFamily: "Georgia, serif" }}>
             Find Your Perfect<br />
@@ -417,12 +429,12 @@ const HomePage = ({ setPage, openHouse }) => {
           <p style={{ color: COLORS.gray, marginBottom: 40 }}>3 simple steps to your next home</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 24 }}>
             {[
-              { emoji: "🔍", step: "1", title: "Search", desc: "Enter your area, budget and bedrooms." },
-              { emoji: "🏠", step: "2", title: "Choose", desc: "Look through the houses and pick one you like." },
-              { emoji: "📞", step: "3", title: "Connect", desc: "Get the landlord's number and arrange a viewing." },
+              { icon: "search", step: "1", title: "Search", desc: "Enter your area, budget and bedrooms." },
+              { icon: "home", step: "2", title: "Choose", desc: "Look through the houses and pick one you like." },
+              { icon: "phone", step: "3", title: "Connect", desc: "Get the landlord's number and arrange a viewing." },
             ].map((item, i) => (
               <div key={i} style={{ background: COLORS.white, borderRadius: 16, padding: 28, textAlign: "center" }}>
-                <div style={{ fontSize: 40, marginBottom: 8 }}>{item.emoji}</div>
+                <IconCircle name={item.icon} style={{ marginBottom: 12 }} />
                 <div style={{ background: COLORS.green, color: COLORS.white, width: 28, height: 28, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 14, margin: "0 auto 12px" }}>{item.step}</div>
                 <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 8, color: COLORS.dark }}>{item.title}</div>
                 <div style={{ color: COLORS.gray, fontSize: 14, lineHeight: 1.6 }}>{item.desc}</div>
@@ -542,7 +554,7 @@ const PochiPayment = ({ house }) => (
 
 const PrivacyNotice = ({ summary, choice, sharing, keeping }) => (
   <div style={{ background: COLORS.greenPale, borderRadius: 10, padding: 14, marginBottom: 14, fontSize: 13, color: COLORS.dark, lineHeight: 1.5 }}>
-    <div style={{ fontWeight: 800, color: COLORS.green, marginBottom: 6 }}>🔒 How we look after your details</div>
+    <div style={{ fontWeight: 800, color: COLORS.green, marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}><Icon name="lock" size={16} />How we look after your details</div>
     <div>{summary}</div>
     <details style={{ marginTop: 8 }}>
       <summary style={{ cursor: "pointer", fontWeight: 700, color: COLORS.green }}>Read the full privacy notice</summary>
@@ -691,10 +703,10 @@ const FindPage = ({ initialFilters, startRegister, openHouse }) => {
       const body = await res.json().catch(() => null);
       if (!res.ok || !body || body.success !== true) throw new Error("Save failed");
       setSuccessMsg(waiting
-        ? `✅ ${name}, you're registered, and ${waitingHouse ? waitingHouse.location : "the house"} is in your favourites. We'll WhatsApp you when a matching house comes up.`
+        ? `${name}, you're registered, and ${waitingHouse ? waitingHouse.location : "the house"} is in your favourites. We'll WhatsApp you when a matching house comes up.`
         : searchAlert
         ? "Saved. We'll WhatsApp you when a matching house comes up."
-        : `✅ ${name}, you're registered! We'll WhatsApp you when a matching house comes up.`);
+        : `${name}, you're registered! We'll WhatsApp you when a matching house comes up.`);
       finishSignUp();
       setRegisterModal(false);
       setSeekerForm({ name: "", budget: "", location: "", bedrooms: "", moveIn: "", contact: "", email: "" });
@@ -711,13 +723,13 @@ const FindPage = ({ initialFilters, startRegister, openHouse }) => {
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 24px" }}>
       <div style={{ marginBottom: 28 }}>
-        <h1 style={{ margin: "0 0 6px 0", fontSize: 30, fontWeight: 900, color: COLORS.dark }}>🔍 Find Your House</h1>
+        <h1 style={{ margin: "0 0 6px 0", fontSize: 30, fontWeight: 900, color: COLORS.dark, display: "flex", alignItems: "center", gap: 12 }}><IconCircle name="search" size={44} />Find Your House</h1>
         <p style={{ color: COLORS.gray, margin: 0 }}>Browse available houses or register to get personally matched</p>
       </div>
 
       {successMsg && (
-        <div ref={successRef} role="status" style={{ background: COLORS.greenPale, border: `1px solid ${COLORS.greenLight}`, borderRadius: 12, padding: 16, marginBottom: 20, color: COLORS.greenLight, fontWeight: 600 }}>
-          {successMsg}
+        <div ref={successRef} role="status" style={{ background: COLORS.greenPale, border: `1px solid ${COLORS.greenLight}`, borderRadius: 12, padding: 16, marginBottom: 20, color: COLORS.greenLight, fontWeight: 600, display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ display: "flex", flexShrink: 0 }}><Icon name="check" size={20} /></span><span>{successMsg}</span>
         </div>
       )}
 
@@ -746,14 +758,14 @@ const FindPage = ({ initialFilters, startRegister, openHouse }) => {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 20 }}>
         {loadState === "loading" && (
           <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 48, color: COLORS.gray }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>⏳</div>
+            <IconCircle name="clock" style={{ marginBottom: 12 }} />
             <div style={{ fontSize: 18, fontWeight: 700 }}>Loading available houses...</div>
             <div style={{ marginTop: 8 }}>This can take up to a minute the first time. Thanks for waiting.</div>
           </div>
         )}
         {loadState === "error" && (
           <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 48, color: COLORS.gray }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>⚠️</div>
+            <IconCircle name="alert" tone="orange" style={{ marginBottom: 12 }} />
             <div style={{ fontSize: 18, fontWeight: 700 }}>We couldn't load houses right now</div>
             <div style={{ marginTop: 8, marginBottom: 16 }}>Please check your connection and try again, or register so we can match you.</div>
             <button onClick={reload} style={{ background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: "10px 24px", fontWeight: 700, cursor: "pointer" }}>
@@ -781,7 +793,7 @@ const FindPage = ({ initialFilters, startRegister, openHouse }) => {
         ))}
         {loadState === "ready" && !onlySaved && filtered.length === 0 && (
           <div style={{ gridColumn: "1/-1", textAlign: "center", padding: "40px 16px", color: COLORS.gray }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>🏡</div>
+            <IconCircle name="home" style={{ marginBottom: 12 }} />
             <div style={{ fontSize: 18, fontWeight: 700, color: COLORS.dark, overflowWrap: "anywhere" }}>{hasFilters ? emptySearchMessage(filters) : "No houses listed yet"}</div>
             <div style={{ marginTop: 8, marginBottom: 20 }}>Leave your number and we'll WhatsApp you when a matching house comes up.</div>
             <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
@@ -839,7 +851,7 @@ const FindPage = ({ initialFilters, startRegister, openHouse }) => {
           </div>
         )}
         <button onClick={handleRegister} disabled={registering} style={{ width: "100%", background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, fontSize: 15, cursor: registering ? "wait" : "pointer", opacity: registering ? 0.7 : 1 }}>
-          {registering ? "Saving... this can take up to a minute" : "✅ Register — FREE"}
+          {registering ? "Saving... this can take up to a minute" : "Register — FREE"}
         </button>
       </Modal>
     </div>
@@ -1094,11 +1106,11 @@ const ListPage = () => {
 
   if (success) return (
     <div style={{ maxWidth: 600, margin: "60px auto", padding: "0 24px", textAlign: "center" }}>
-      <div style={{ fontSize: 80, marginBottom: 16 }}>🎉</div>
+      <IconCircle name="check" size={88} style={{ marginBottom: 16 }} />
       <h2 style={{ fontSize: 28, fontWeight: 900, color: COLORS.green }}>House Listed Successfully!</h2>
       <p style={{ color: COLORS.gray, marginBottom: 24 }}>Your house is now live. We'll notify you the moment we find a match. Listing is free.</p>
       <div style={{ background: COLORS.greenPale, borderRadius: 16, padding: 20, marginBottom: 24, textAlign: "left" }}>
-        <div style={{ fontWeight: 800, marginBottom: 12, color: COLORS.green }}>📋 Next Steps:</div>
+        <div style={{ fontWeight: 800, marginBottom: 12, color: COLORS.green, display: "flex", alignItems: "center", gap: 8 }}><Icon name="clipboard" size={18} />Next Steps:</div>
         {["Your house and photos are now public", "We match you with people looking for a house", "You confirm the viewing date", "Your tenant moves in"].map((s, i) => (
           <div key={i} style={{ display: "flex", gap: 10, marginBottom: 8, alignItems: "flex-start" }}>
             <div style={{ background: COLORS.green, color: COLORS.white, width: 20, height: 20, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, flexShrink: 0, marginTop: 2 }}>{i + 1}</div>
@@ -1114,7 +1126,7 @@ const ListPage = () => {
 
   return (
     <div style={{ maxWidth: 700, margin: "0 auto", padding: "32px 24px" }}>
-      <h1 style={{ margin: "0 0 6px 0", fontSize: 30, fontWeight: 900, color: COLORS.dark }}>🏠 List Your House</h1>
+      <h1 style={{ margin: "0 0 6px 0", fontSize: 30, fontWeight: 900, color: COLORS.dark, display: "flex", alignItems: "center", gap: 12 }}><IconCircle name="home" size={44} />List Your House</h1>
       <p style={{ color: COLORS.gray, marginBottom: 24 }}>Listing your house is free.</p>
 
       {/* Steps indicator */}
@@ -1228,8 +1240,8 @@ const ListPage = () => {
                 </div>
               ))}
             </div>
-            <div style={{ background: COLORS.orangePale, borderRadius: 10, padding: 12, marginBottom: 20, fontSize: 13, color: COLORS.orange }}>
-              💡 <strong>Free listing.</strong> You pay nothing to list your house.
+            <div style={{ background: COLORS.orangePale, borderRadius: 10, padding: 12, marginBottom: 20, fontSize: 13, color: COLORS.orange, display: "flex", alignItems: "center", gap: 8 }}>
+              <Icon name="bulb" size={18} /><span><strong>Free listing.</strong> You pay nothing to list your house.</span>
             </div>
             <PrivacyNotice
               summary="We use your details to list your house and to contact you about it. Your photos will be public. Your name and number are not shown on the public listing. You pay nothing."
@@ -1250,7 +1262,7 @@ const ListPage = () => {
             )}
             <div style={{ display: "flex", gap: 10 }}>
               <button onClick={() => { setSaveError(""); setStep(2); }} disabled={saving} style={{ flex: 1, background: COLORS.grayLight, color: COLORS.gray, border: "none", borderRadius: 10, padding: 14, fontWeight: 700, cursor: saving ? "not-allowed" : "pointer" }}>← Edit</button>
-              <button onClick={handleSubmit} disabled={saving} style={{ flex: 2, background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, cursor: saving ? "wait" : "pointer", fontSize: 15, opacity: saving ? 0.7 : 1 }}>{saving ? "Saving... this can take up to a minute" : "🚀 List My House"}</button>
+              <button onClick={handleSubmit} disabled={saving} style={{ flex: 2, background: COLORS.green, color: COLORS.white, border: "none", borderRadius: 10, padding: 14, fontWeight: 800, cursor: saving ? "wait" : "pointer", fontSize: 15, opacity: saving ? 0.7 : 1 }}>{saving ? "Saving... this can take up to a minute" : "List My House"}</button>
             </div>
           </div>
         )}
@@ -1784,7 +1796,7 @@ const AdminPage = () => {
 
   if (!unlocked) return (
     <form onSubmit={handleLogin} style={{ maxWidth: 400, margin: "80px auto", padding: "0 24px", textAlign: "center" }}>
-      <div style={{ fontSize: 60, marginBottom: 16 }}>🔐</div>
+      <IconCircle name="lock" size={72} style={{ marginBottom: 16 }} />
       <h2 style={{ fontWeight: 900, color: COLORS.dark, marginBottom: 8 }}>Admin Access</h2>
       <p style={{ color: COLORS.gray, marginBottom: 24 }}>Enter your admin password to open the dashboard</p>
       <input type="password" autoComplete="current-password" aria-label="Admin password" value={adminKey} onChange={e => setAdminKey(e.target.value)} placeholder="Admin password" style={{ width: "100%", padding: "12px 16px", borderRadius: 12, border: `2px solid ${COLORS.grayLight}`, fontSize: 16, textAlign: "center", marginBottom: 12, boxSizing: "border-box", outline: "none" }} />
