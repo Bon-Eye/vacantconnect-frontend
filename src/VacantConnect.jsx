@@ -310,6 +310,16 @@ const Input = ({ label, value, onChange, type = "text", placeholder, required, o
   </div>
 );
 
+// ─── LOGO ────────────────────────────────────────────────────────────────────
+
+// An orange roof over a white V. The same drawing is in public/favicon.svg.
+const Logo = ({ size }) => (
+  <svg className="vc-logo" width={size} height={size} viewBox="0 0 64 64" fill="none" strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: "block", flexShrink: 0 }}>
+    <path stroke={COLORS.orangeLight} d="M12 27 32 11 52 27" />
+    <path stroke={COLORS.white} d="M16 36 32 54 48 36" />
+  </svg>
+);
+
 // ─── NAVBAR ───────────────────────────────────────────────────────────────────
 
 const Navbar = ({ page, setPage }) => {
@@ -323,7 +333,7 @@ const Navbar = ({ page, setPage }) => {
     <nav className="vc-nav" style={{ background: COLORS.green, padding: "0 24px", position: "sticky", top: 0, zIndex: 100, boxShadow: "0 2px 16px rgba(0,0,0,0.15)" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", height: 64 }}>
         <div className="vc-brand" style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }} onClick={() => setPage("home")}>
-          <span className="vc-brand-icon" style={{ fontSize: 28 }}>🏡</span>
+          <Logo size={34} />
           <div>
             <div className="vc-brand-name" style={{ color: COLORS.white, fontWeight: 900, fontSize: 18, letterSpacing: -0.5 }}>VacantConnect</div>
             <div style={{ color: "#A5D6A7", fontSize: 10, letterSpacing: 1 }}>KENYA</div>
@@ -1871,7 +1881,7 @@ export default function App() {
         }
         @media (max-width: 360px) {
           .vc-brand { gap: 5px !important; }
-          .vc-brand-icon { font-size: 22px !important; }
+          .vc-brand .vc-logo { width: 26px; height: 26px; }
           .vc-brand-name { font-size: 15px !important; }
         }`}</style>
       <Navbar page={page} setPage={setPage} />
@@ -1879,7 +1889,7 @@ export default function App() {
       {houseId && <HousePage id={houseId} known={pressedHouse} openHouse={openHouse} goBack={leaveHouse} onRegister={registerFromHouse} onSeeAll={() => setPage("find")} />}
       {/* Footer */}
       <footer style={{ background: COLORS.dark, color: "#9CA3AF", padding: "24px", textAlign: "center", marginTop: 40, fontSize: 13 }}>
-        <div style={{ color: COLORS.white, fontWeight: 800, fontSize: 16, marginBottom: 4 }}>🏡 VacantConnect Kenya</div>
+        <div style={{ color: COLORS.white, fontWeight: 800, fontSize: 16, marginBottom: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}><Logo size={24} />VacantConnect Kenya</div>
         <div>Connecting people and houses across Kenya.</div>
         <div style={{ marginTop: 8, color: "#6B7280" }}>© {new Date().getFullYear()} VacantConnect</div>
       </footer>
