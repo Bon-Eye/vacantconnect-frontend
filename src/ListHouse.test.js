@@ -8,7 +8,7 @@ beforeEach(() => shrinkPhoto.mockImplementation(async (file) => `data:image/jpeg
 const addPhotos = (room, ...names) => fireEvent.change(screen.getByLabelText(`Add photos: ${room}`), { target: { files: names.map(n => new File(['x'], n, { type: 'image/jpeg' })) } });
 
 // Uses a fake API, so nothing reaches the live database.
-test('listing needs consent, saves it, says who pays and promises no review time', async () => {
+test('listing needs consent, saves it, mentions no fee for now and promises no review time', async () => {
   global.fetch = jest.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({ success: true, data: { id: '1' } }) }));
   render(<App />);
   const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
@@ -35,7 +35,9 @@ test('listing needs consent, saves it, says who pays and promises no review time
   const saves = () => global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST');
   expect(saves()).toHaveLength(0);
   expect(document.body.textContent).toMatch(/not shown on the public listing/);
-  expect(document.body.textContent).toMatch(/People pay VacantConnect KES 500 to get your name and number\. You pay nothing\./);
+  expect(document.body.textContent).toMatch(/not shown on the public listing\. You pay nothing\./);
+  expect(document.body.textContent).toMatch(/my name and number going to people matched with my house/);
+  expect(document.body.textContent).not.toMatch(/KES 500|who pay/); // until the Board replies
   expect(document.body.textContent).toMatch(/Your photos will be public/);
   const ageBox = screen.getByRole('checkbox', { name: /I am 18 or older/ });
   expect(ageBox.closest('label')).not.toHaveTextContent(/Germany|USA/);
@@ -58,7 +60,7 @@ test('listing needs consent, saves it, says who pays and promises no review time
   expect(await screen.findByText('Your house and photos are now public')).toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/24 ?-?h/i);
   expect(document.body.textContent).not.toMatch(/seeker/i);
-  expect(JSON.parse(saves()[0][1].body)).toMatchObject({ bedrooms: 0, consent: true, consent_version: 'landlord-2026-12-28b' });
+  expect(JSON.parse(saves()[0][1].body)).toMatchObject({ bedrooms: 0, consent: true, consent_version: 'landlord-2026-12-30' });
   // Outside comes first, so it is the picture on the house card
   expect(JSON.parse(saves()[0][1].body).photos).toEqual([{ room: 'Outside', data: 'outside1' }, { room: 'Kitchen', data: 'kitchen1' }]);
 });

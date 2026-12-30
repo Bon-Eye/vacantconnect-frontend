@@ -496,7 +496,7 @@ const PRIVACY_CONTACT = "call or WhatsApp 0742107817";
 // The version of the wording people agree to, saved with each sign-up or listing as proof of consent.
 // Change the date whenever a notice or a tick box sentence below changes.
 const SEEKER_CONSENT_VERSION = "seeker-2026-12-28";
-const LANDLORD_CONSENT_VERSION = "landlord-2026-12-28b";
+const LANDLORD_CONSENT_VERSION = "landlord-2026-12-30";
 
 // ─── PAYMENT ──────────────────────────────────────────────────────────────────
 
@@ -1222,16 +1222,16 @@ const ListPage = () => {
               💡 <strong>Free listing.</strong> You pay nothing to list your house.
             </div>
             <PrivacyNotice
-              summary="We use your details to list your house and to contact you about it. Your photos will be public. Your name and number are not shown on the public listing. People pay VacantConnect KES 500 to get your name and number. You pay nothing."
+              summary="We use your details to list your house and to contact you about it. Your photos will be public. Your name and number are not shown on the public listing. You pay nothing."
               choice="no law requires you to give us these details. Without your name, number, location and rent, we can't list your house."
-              sharing="the VacantConnect team, and people who pay for your number or whom we match with your house. The house details, photos and description are public, so please don't put your number in the description."
+              sharing="the VacantConnect team, and people we match with your house. The house details, photos and description are public, so please don't put your number in the description."
               keeping="we keep your details while your house is listed with us. Ask us to take the listing down or delete your details at any time."
             />
             <TickBox checked={ownsHouse} onChange={setOwnsHouse}>
               I own this house or have permission to list it, and the details and photos are true. <span style={{ color: COLORS.orange }}>*</span>
             </TickBox>
             <TickBox checked={agreed} onChange={setAgreed} more={STORAGE_NOTE}>
-              I am 18 or older. I agree to my house and photos being public, to my name and number going to people who pay KES 500 or are matched with my house, and to VacantConnect storing my details as explained under Read more. <span style={{ color: COLORS.orange }}>*</span>
+              I am 18 or older. I agree to my house and photos being public, to my name and number going to people matched with my house, and to VacantConnect storing my details as explained under Read more. <span style={{ color: COLORS.orange }}>*</span>
             </TickBox>
             {saveError && (
               <div role="alert" style={{ background: "#FEE2E2", borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 13, color: COLORS.red }}>
