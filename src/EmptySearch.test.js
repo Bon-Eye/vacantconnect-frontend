@@ -90,7 +90,7 @@ test('search alert: the form is filled in, still needs consent, and saves', asyn
   expect(await screen.findByRole('status')).toHaveTextContent(/^Saved\. We'll WhatsApp you when a matching house comes up\.$/);
   expect(JSON.parse(seekerCalls()[0][1].body)).toEqual({
     name: 'Test Person', contact: '0712000000', budget: 20000, location: 'Ruiru', bedrooms: 2, move_in_date: null,
-    email: null, marketing: false, consent: true, consent_version: 'seeker-2026-12-28',
+    email: null, marketing: false, consent: true, consent_version: 'seeker-2026-12-31',
   });
 });
 

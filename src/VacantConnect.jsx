@@ -524,8 +524,8 @@ const PRIVACY_CONTACT = "call or WhatsApp 0742107817";
 
 // The version of the wording people agree to, saved with each sign-up or listing as proof of consent.
 // Change the date whenever a notice or a tick box sentence below changes.
-const SEEKER_CONSENT_VERSION = "seeker-2026-12-28";
-const LANDLORD_CONSENT_VERSION = "landlord-2026-12-30";
+const SEEKER_CONSENT_VERSION = "seeker-2026-12-31";
+const LANDLORD_CONSENT_VERSION = "landlord-2026-12-31";
 
 // ─── PAYMENT ──────────────────────────────────────────────────────────────────
 
@@ -559,6 +559,9 @@ const PochiPayment = ({ house }) => (
   </div>
 );
 
+// Shown in both notices and under Read more. If it changes, change both consent versions too.
+const WHERE_KEPT = "with established cloud providers, on password-protected servers in Germany (Supabase, our database) and the USA (Render, our server). We also keep a private backup copy in Google Drive, which Google may store in other countries. Privacy laws abroad differ from Kenya's, so your rights could be harder to use there. If you ask us to delete your details, we remove them from the backup too.";
+
 const PrivacyNotice = ({ summary, choice, sharing, keeping }) => (
   <div style={{ background: COLORS.greenPale, borderRadius: 10, padding: 14, marginBottom: 14, fontSize: 13, color: COLORS.dark, lineHeight: 1.5 }}>
     <div style={{ fontWeight: 800, color: COLORS.green, marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}><Icon name="lock" size={16} />How we look after your details</div>
@@ -568,7 +571,7 @@ const PrivacyNotice = ({ summary, choice, sharing, keeping }) => (
       <ul style={{ margin: "8px 0 0 0", paddingLeft: 18 }}>
         <li><strong>Your choice:</strong> {choice}</li>
         <li><strong>Who sees them:</strong> {sharing}</li>
-        <li><strong>Where they are kept:</strong> with established cloud providers, on password-protected servers in Germany (Supabase, our database) and the USA (Render, our server). Privacy laws there differ from Kenya's, so your rights could be harder to use there.</li>
+        <li><strong>Where they are kept:</strong> {WHERE_KEPT}</li>
         <li><strong>How we protect them:</strong> they are sent over an encrypted connection, and our lists are locked behind an admin key.</li>
         <li><strong>How long:</strong> {keeping}</li>
         <li><strong>Proof of your yes:</strong> we save the date and the version of this notice you agreed to.</li>
@@ -579,7 +582,7 @@ const PrivacyNotice = ({ summary, choice, sharing, keeping }) => (
   </div>
 );
 
-const STORAGE_NOTE = "Your details are kept with established cloud providers, on password-protected servers in Germany (Supabase, our database) and the USA (Render, our server). Privacy laws there differ from Kenya's, so your rights could be harder to use there. The full privacy notice is just above these boxes.";
+const STORAGE_NOTE = `Your details are kept ${WHERE_KEPT} The full privacy notice is just above these boxes.`;
 
 // One short point per box. "more" holds the longer explanation, shown when Read more is pressed.
 const TickBox = ({ checked, onChange, children, more }) => {
