@@ -503,6 +503,8 @@ const LANDLORD_CONSENT_VERSION = "landlord-2026-12-28b";
 // Pochi la Biashara number. Payments are checked by hand for now.
 const POCHI_NUMBER = "0742107817";
 const SEEKER_FEE = 500;
+// Off until the Estate Agents Registration Board replies in writing. true brings the steps back.
+const SHOW_PAYMENT_STEPS = false;
 
 // Short number people can quote for a house
 const houseNumber = (id) => String(id).slice(0, 8).toUpperCase();
@@ -959,7 +961,7 @@ const HousePage = ({ id, known, openHouse, goBack, onRegister, onSeeAll }) => {
               )}
             </div>
             <div>
-              <PochiPayment house={house} />
+              {SHOW_PAYMENT_STEPS && <PochiPayment house={house} />}
               <div style={{ ...panel, fontSize: 14, color: COLORS.gray }}>
                 <div style={{ marginBottom: 12 }}>Not the right house? Register and we'll WhatsApp you when a better match comes up.</div>
                 <button onClick={onRegister} style={{ ...plainButton, width: "100%" }}>Register free</button>

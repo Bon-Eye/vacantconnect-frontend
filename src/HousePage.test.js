@@ -23,7 +23,6 @@ test('choosing a house shows all its details on its own page', async () => {
     .toEqual(['1', '1, own', '2nd', 'Open', 'No', 'KES 7,500', '1 January 2099']);
   expect(screen.getAllByText('Security').length).toBeGreaterThan(0);
   expect(screen.getByRole('heading', { name: 'About this house' })).toBeInTheDocument();
-  expect(screen.getByText("Get the landlord's number: KES 500")).toBeInTheDocument();
   expect(window.location.hash).toBe('#house=abcdef12-3456');
 });
 
