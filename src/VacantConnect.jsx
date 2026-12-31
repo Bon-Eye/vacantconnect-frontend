@@ -520,12 +520,12 @@ const emptySearchMessage = ({ location, maxBudget, bedrooms }) => [
 
 // ─── PRIVACY NOTICE ───────────────────────────────────────────────────────────
 
-const PRIVACY_CONTACT = "call or WhatsApp 0742107817";
+const PRIVACY_CONTACT = "call or WhatsApp 0742107817, or email hello@vacantconnect.co.ke";
 
 // The version of the wording people agree to, saved with each sign-up or listing as proof of consent.
 // Change the date whenever a notice or a tick box sentence below changes.
-const SEEKER_CONSENT_VERSION = "seeker-2026-12-31";
-const LANDLORD_CONSENT_VERSION = "landlord-2026-12-31";
+const SEEKER_CONSENT_VERSION = "seeker-2026-12-31b";
+const LANDLORD_CONSENT_VERSION = "landlord-2026-12-31b";
 
 // ─── PAYMENT ──────────────────────────────────────────────────────────────────
 
@@ -560,7 +560,7 @@ const PochiPayment = ({ house }) => (
 );
 
 // Shown in both notices and under Read more. If it changes, change both consent versions too.
-const WHERE_KEPT = "with established cloud providers, on password-protected servers in Germany (Supabase, our database) and the USA (Render, our server). We also keep a private backup copy in Google Drive, which Google may store in other countries. Privacy laws abroad differ from Kenya's, so your rights could be harder to use there.";
+const WHERE_KEPT = "with established cloud providers, on password-protected servers in Germany (Supabase, our database) and the USA (Render, our server). If we email each other, those emails are kept by Zoho, our email service, also in the USA. We also keep a private backup copy in Google Drive, which Google may store in other countries. Privacy laws abroad differ from Kenya's, so your rights could be harder to use there.";
 
 const PrivacyNotice = ({ summary, choice, sharing, keeping }) => (
   <div style={{ background: COLORS.greenPale, borderRadius: 10, padding: 14, marginBottom: 14, fontSize: 13, color: COLORS.dark, lineHeight: 1.5 }}>

@@ -46,7 +46,7 @@ test('saves the seeker, then shows success and closes the form', async () => {
   expect(seekerCalls()).toHaveLength(1);
   expect(JSON.parse(seekerCalls()[0][1].body)).toEqual({
     name: 'Test Person', contact: '0712000000', budget: 15000, location: null, bedrooms: null, move_in_date: null,
-    email: null, marketing: false, consent: true, consent_version: 'seeker-2026-12-31',
+    email: null, marketing: false, consent: true, consent_version: 'seeker-2026-12-31b',
   });
 });
 
@@ -91,8 +91,9 @@ test('where details are stored shows only after pressing Read more', async () =>
   const shown = () => screen.queryByText(/^Your details are kept/);
   expect(shown()).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Read more' }));
-  expect(shown()).toHaveTextContent(/Germany.*USA.*backup copy in Google Drive.*rights could be harder to use/);
+  expect(shown()).toHaveTextContent(/Germany.*USA.*emails are kept by Zoho.*also in the USA.*backup copy in Google Drive.*rights could be harder to use/);
   expect(screen.getByText('Where they are kept:').closest('li')).toHaveTextContent(/backup copy in Google Drive/);
+  expect(screen.getByText('Contact us:').closest('li')).toHaveTextContent(/WhatsApp 0742107817, or email hello@vacantconnect\.co\.ke\./);
   expect(document.body.textContent).not.toMatch(/from the backup/);
   expect(box).not.toBeChecked();
   fireEvent.click(screen.getByRole('button', { name: 'Read less' }));

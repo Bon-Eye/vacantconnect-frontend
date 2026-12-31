@@ -42,8 +42,9 @@ test('listing needs consent, saves it, mentions no fee for now and promises no r
   const ageBox = screen.getByRole('checkbox', { name: /I am 18 or older/ });
   expect(ageBox.closest('label')).not.toHaveTextContent(/Germany|USA/);
   fireEvent.click(screen.getByRole('button', { name: 'Read more' }));
-  expect(screen.getByText(/^Your details are kept/)).toHaveTextContent(/Germany.*USA.*backup copy in Google Drive/);
+  expect(screen.getByText(/^Your details are kept/)).toHaveTextContent(/Germany.*USA.*emails are kept by Zoho.*also in the USA.*backup copy in Google Drive/);
   expect(screen.getByText('Where they are kept:').closest('li')).toHaveTextContent(/backup copy in Google Drive/);
+  expect(screen.getByText('Contact us:').closest('li')).toHaveTextContent(/WhatsApp 0742107817, or email hello@vacantconnect\.co\.ke\./);
   expect(document.body.textContent).not.toMatch(/from the backup/);
   fireEvent.click(ageBox);
   click(/List My House/);
@@ -62,7 +63,7 @@ test('listing needs consent, saves it, mentions no fee for now and promises no r
   expect(await screen.findByText('Your house and photos are now public')).toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/24 ?-?h/i);
   expect(document.body.textContent).not.toMatch(/seeker/i);
-  expect(JSON.parse(saves()[0][1].body)).toMatchObject({ bedrooms: 0, consent: true, consent_version: 'landlord-2026-12-31' });
+  expect(JSON.parse(saves()[0][1].body)).toMatchObject({ bedrooms: 0, consent: true, consent_version: 'landlord-2026-12-31b' });
   // Outside comes first, so it is the picture on the house card
   expect(JSON.parse(saves()[0][1].body).photos).toEqual([{ room: 'Outside', data: 'outside1' }, { room: 'Kitchen', data: 'kitchen1' }]);
 }, 20000); // the longest test: needs more than 5 seconds when all tests run at once
